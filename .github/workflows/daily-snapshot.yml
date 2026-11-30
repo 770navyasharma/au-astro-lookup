@@ -2,8 +2,7 @@ name: Daily Snapshot
 
 on:
   schedule:
-    # 02:00 IST = 20:30 UTC previous day
-    - cron: "30 20 * * *"
+    - cron: "30 20 * * *"   # 02:00 IST = 20:30 UTC previous day
   workflow_dispatch:
     inputs:
       date:
@@ -19,11 +18,18 @@ on:
         required: false
         default: ""
 
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
 jobs:
   snapshot:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -65,3 +71,14 @@ jobs:
             git commit -m "data: $(date -u +'%Y-%m-%d %H:%M UTC') snapshot"
             git push
           fi
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - name: Deploy to Pages
+        uses: actions/deploy-pages@v4
