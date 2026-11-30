@@ -1,6 +1,6 @@
 {
   "date": "2026-11-28",
-  "generated_at": "2026-11-29T01:27:54.191770+00:00",
+  "generated_at": "2026-11-30T05:16:19.320483+00:00",
   "pinot": {
     "smoke": [
       {
@@ -186,9 +186,9 @@
       "total_conversations": 667,
       "total_agents": 4,
       "today_count": 0,
-      "repeat_consultations": 501,
+      "repeat_consultations": 510,
       "repeat_today": 0,
-      "repeat_percentage": 75.1
+      "repeat_percentage": 76.5
     },
     "astrologers": [
       {
@@ -207,7 +207,7 @@
         "property": "Amar Ujala",
         "calls": 415,
         "chats": 87,
-        "avg_call_duration": 129.6,
+        "avg_call_duration": 298.4,
         "avg_chat_duration": 2792.4,
         "total": 502
       },
@@ -234,8 +234,8 @@
     ],
     "avg_duration": {
       "web": 0,
-      "app": 124.3,
-      "overall": 124.3
+      "app": 262.7,
+      "overall": 262.7
     },
     "totals": {
       "web_calls": 0,

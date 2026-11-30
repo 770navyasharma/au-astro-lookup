@@ -1,6 +1,6 @@
 {
   "date": "2026-11-12",
-  "generated_at": "2026-11-24T15:40:08.456137+00:00",
+  "generated_at": "2026-11-30T05:11:15.686766+00:00",
   "pinot": {
     "smoke": [
       {
@@ -186,9 +186,9 @@
       "total_conversations": 311,
       "total_agents": 4,
       "today_count": 0,
-      "repeat_consultations": 252,
+      "repeat_consultations": 253,
       "repeat_today": 0,
-      "repeat_percentage": 81
+      "repeat_percentage": 81.4
     },
     "astrologers": [
       {
