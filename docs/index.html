@@ -11,14 +11,19 @@
 </head>
 <body>
 
-<!-- Password gate -->
+<!-- Login gate -->
 <div id="gate" class="gate">
   <div class="gate-card">
     <h1>AI Astro Lookup</h1>
-    <p class="gate-sub">Enter dashboard password</p>
+    <p class="gate-sub">Sign in to continue</p>
     <form id="gate-form">
-      <input type="password" id="gate-pw" autocomplete="current-password" placeholder="Password" autofocus>
-      <button type="submit">Unlock</button>
+      <input type="text" id="gate-user" autocomplete="username"
+             placeholder="Username" autofocus
+             autocapitalize="off" autocorrect="off" spellcheck="false">
+      <input type="password" id="gate-pw" autocomplete="current-password"
+             placeholder="Password"
+             autocapitalize="off" autocorrect="off" spellcheck="false">
+      <button type="submit">Sign in</button>
     </form>
     <p class="gate-err" id="gate-err"></p>
   </div>
@@ -32,6 +37,10 @@
       <p class="sub">App funnel, astrologer breakdown, call durations</p>
     </div>
     <div class="header-right">
+      <div class="user-ctrl">
+        <span class="user-chip" id="user-chip"></span>
+        <button type="button" id="logout-btn" class="logout-btn">Sign out</button>
+      </div>
       <div class="date-ctrl">
         <label>From <input type="date" id="date-from"></label>
         <label>To <input type="date" id="date-to"></label>

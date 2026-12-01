@@ -5,9 +5,16 @@
 // and renders 3 modules: astrologer table, duration blocks, entry-point funnel.
 // =============================================================================
 
-// SHA-256 of the dashboard password. REPLACE THIS with your own hash.
-// Default password: "[REMOVED]" (change in production via gen-pw-hash.html or CLI)
-const PW_HASH = "[REMOVED_HASH]";
+// -----------------------------------------------------------------------------
+// USERS — username + SHA-256 of password. Add / edit / remove here.
+// Generate hashes using docs/gen-pw-hash.html (open it in a browser).
+// Usernames are case-insensitive. Passwords are case-sensitive.
+// -----------------------------------------------------------------------------
+const USERS = [
+  { username: "navya", hash: "[REMOVED_HASH]" }, // password: [REMOVED]
+  { username: "purav", hash: "[REMOVED_HASH]" }, // password: [REMOVED]
+  { username: "guest", hash: "[REMOVED_HASH]" }, // password: [REMOVED]
+];
 
 // Entry-point metadata for Module 3
 const ENTRY_POINTS = {
@@ -49,7 +56,10 @@ const state = {
 };
 
 // =============================================================================
-// PASSWORD GATE
+// LOGIN GATE (username + password, SHA-256 checked client-side)
+// =============================================================================
+// Note: client-side auth gates casual visitors only. Hashes are visible in
+// view-source. For strong auth, put the site behind Cloudflare Access later.
 // =============================================================================
 async function sha256(s) {
   const buf = new TextEncoder().encode(s);
@@ -57,28 +67,77 @@ async function sha256(s) {
   return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
+// Normalise: trim whitespace, lowercase username (passwords stay case-sensitive).
+function findUser(username) {
+  const u = (username || "").trim().toLowerCase();
+  return USERS.find(x => x.username.toLowerCase() === u) || null;
+}
+
+function showGate() {
+  document.getElementById("gate").classList.remove("hidden");
+  document.getElementById("app").classList.add("hidden");
+  const u = document.getElementById("gate-user");
+  if (u) { u.value = ""; u.focus(); }
+  const p = document.getElementById("gate-pw");
+  if (p) p.value = "";
+}
+
+function showApp(username) {
+  document.getElementById("gate").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
+  const chip = document.getElementById("user-chip");
+  if (chip) chip.textContent = username ? `Signed in as ${username}` : "";
+}
+
 document.getElementById("gate-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const pw = document.getElementById("gate-pw").value;
-  const err = document.getElementById("gate-err");
+  const rawUser = document.getElementById("gate-user").value;
+  const rawPw   = document.getElementById("gate-pw").value;
+  const err     = document.getElementById("gate-err");
   err.textContent = "";
-  const h = await sha256(pw);
-  if (h === PW_HASH) {
-    try { sessionStorage.setItem("au_auth", "1"); } catch {}
-    document.getElementById("gate").classList.add("hidden");
-    document.getElementById("app").classList.remove("hidden");
+
+  const user = findUser(rawUser);
+  // Hash whatever was entered regardless, so timing is consistent whether
+  // the username exists or not.
+  const h = await sha256((rawPw || "").trim());
+
+  if (user && h === user.hash.toLowerCase()) {
+    try {
+      sessionStorage.setItem("au_auth", "1");
+      sessionStorage.setItem("au_user", user.username);
+    } catch {}
+    showApp(user.username);
     await bootstrap();
   } else {
-    err.textContent = "Wrong password.";
+    err.textContent = "Wrong username or password.";
   }
 });
 
-// skip gate if already authenticated this session
+// Logout button
+document.addEventListener("DOMContentLoaded", () => {
+  const btn = document.getElementById("logout-btn");
+  if (btn) btn.addEventListener("click", () => {
+    try {
+      sessionStorage.removeItem("au_auth");
+      sessionStorage.removeItem("au_user");
+    } catch {}
+    showGate();
+  });
+}, { once: true });
+
+// Skip gate if already authenticated this session AND the user still exists
+// in the USERS list (so removing a user instantly revokes their session).
 try {
   if (sessionStorage.getItem("au_auth") === "1") {
-    document.getElementById("gate").classList.add("hidden");
-    document.getElementById("app").classList.remove("hidden");
-    window.addEventListener("DOMContentLoaded", bootstrap, { once: true });
+    const saved = sessionStorage.getItem("au_user");
+    const user = findUser(saved);
+    if (user) {
+      showApp(user.username);
+      window.addEventListener("DOMContentLoaded", bootstrap, { once: true });
+    } else {
+      sessionStorage.removeItem("au_auth");
+      sessionStorage.removeItem("au_user");
+    }
   }
 } catch {}
 
