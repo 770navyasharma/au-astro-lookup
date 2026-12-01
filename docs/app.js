@@ -11,7 +11,9 @@
 // Usernames are case-insensitive. Passwords are case-sensitive.
 // -----------------------------------------------------------------------------
 const USERS = [
-  { username: "navya", hash: "0abe991ed5b78876b57d107139350123466b65aefe0d8f8e6bb1b30755d2fdf7" }, // password: Chindi@8833
+  { username: "navya", hash: "a046d5f2b5191ab02a4715f9f1aabecc76d3de54df09a852621605b075165218" }, // password: astroAU2026
+  { username: "purav", hash: "1c7836ba5ac6d42477bb0d61c2ea26c956fc8578eb9b1fc58c9720bae7964a6f" }, // password: change-me-purav
+  { username: "guest", hash: "1a880046bfcc30d45b4d7aa9ff2df382b8ac138cec0192b34cb84883c5613912" }, // password: change-me-guest
 ];
 
 // Entry-point metadata for Module 3
@@ -157,12 +159,31 @@ async function loadDate(date) {
   return d;
 }
 
+// -----------------------------------------------------------------------------
+// TIMEZONE-SAFE DATE HELPERS
+// -----------------------------------------------------------------------------
+// Never round-trip YYYY-MM-DD through toISOString(). In IST (UTC+05:30) the
+// user's local midnight is the previous UTC day, so the round-trip silently
+// shifts every date back by one. Keep all date math in local time.
+// -----------------------------------------------------------------------------
+function fmtYMD(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+function parseYMD(s) {
+  // Parse a YYYY-MM-DD string as LOCAL midnight (not UTC midnight).
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
 function datesInRange(from, to) {
   const out = [];
-  let d = new Date(from + "T00:00:00");
-  const end = new Date(to + "T00:00:00");
+  const end = parseYMD(to);
+  let d = parseYMD(from);
   while (d <= end) {
-    out.push(d.toISOString().slice(0, 10));
+    out.push(fmtYMD(d));
     d.setDate(d.getDate() + 1);
   }
   return out;
@@ -504,12 +525,12 @@ async function bootstrap() {
     return;
   }
 
-  // default range: last 7 days up to latest
-  const endDate = new Date(latest + "T00:00:00");
-  const startDate = new Date(endDate);
+  // default range: last 7 days up to latest (TZ-safe)
+  const endDate = parseYMD(latest);
+  const startDate = parseYMD(latest);
   startDate.setDate(startDate.getDate() - 6);
-  document.getElementById("date-from").value = startDate.toISOString().slice(0, 10);
-  document.getElementById("date-to").value = endDate.toISOString().slice(0, 10);
+  document.getElementById("date-from").value = fmtYMD(startDate);
+  document.getElementById("date-to").value = fmtYMD(endDate);
 
   document.getElementById("apply-btn").addEventListener("click", refresh);
   document.querySelectorAll(".ep-check input").forEach(cb => {
