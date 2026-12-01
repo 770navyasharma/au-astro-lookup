@@ -11,9 +11,7 @@
 // Usernames are case-insensitive. Passwords are case-sensitive.
 // -----------------------------------------------------------------------------
 const USERS = [
-  { username: "navya", hash: "a046d5f2b5191ab02a4715f9f1aabecc76d3de54df09a852621605b075165218" }, // password: astroAU2026
-  { username: "purav", hash: "1c7836ba5ac6d42477bb0d61c2ea26c956fc8578eb9b1fc58c9720bae7964a6f" }, // password: change-me-purav
-  { username: "guest", hash: "1a880046bfcc30d45b4d7aa9ff2df382b8ac138cec0192b34cb84883c5613912" }, // password: change-me-guest
+  { username: "navya", hash: "0abe991ed5b78876b57d107139350123466b65aefe0d8f8e6bb1b30755d2fdf7" }, // password: Chindi@8833
 ];
 
 // Entry-point metadata for Module 3
