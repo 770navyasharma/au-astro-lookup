@@ -12,8 +12,6 @@
 // -----------------------------------------------------------------------------
 const USERS = [
   { username: "navya", hash: "[REMOVED_HASH]" }, // password: [REMOVED]
-  { username: "purav", hash: "[REMOVED_HASH]" }, // password: [REMOVED]
-  { username: "guest", hash: "[REMOVED_HASH]" }, // password: [REMOVED]
 ];
 
 // Entry-point metadata for Module 3
