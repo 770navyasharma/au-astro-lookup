@@ -1,6 +1,6 @@
 {
   "date": "2026-11-18",
-  "generated_at": "2026-12-03T08:10:02.157729+00:00",
+  "generated_at": "2026-12-03T09:57:44.805404+00:00",
   "pinot": {
     "smoke": [
       {
@@ -243,22 +243,22 @@
         "total_conversations": 652,
         "total_agents": 5,
         "today_count": 0,
-        "repeat_consultations": 476,
+        "repeat_consultations": 477,
         "repeat_today": 0,
-        "repeat_percentage": 73
+        "repeat_percentage": 73.2
       },
       "web": {
         "total_users": 425,
         "total_conversations": 687,
         "total_agents": 5,
         "today_count": 0,
-        "repeat_consultations": 497,
+        "repeat_consultations": 498,
         "repeat_today": 0,
-        "repeat_percentage": 72.3
+        "repeat_percentage": 72.5
       },
-      "repeat_percentage_overall": 72.6,
-      "repeat_percentage_app": 73.0,
-      "repeat_percentage_web": 72.3,
+      "repeat_percentage_overall": 72.8,
+      "repeat_percentage_app": 73.2,
+      "repeat_percentage_web": 72.5,
       "total_users_app": 401,
       "total_users_web": 425
     },
