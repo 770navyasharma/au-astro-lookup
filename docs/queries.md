@@ -40,8 +40,8 @@ SELECT
 FROM events
 WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02'
   AND event_type='APP_INSTALL'
-  AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk')
-  AND utm_source='au_mweb'
+  AND (utm_campaign LIKE '%ai_astro_talk%' OR utm_campaign LIKE '%ai-astro-talk%')
+  AND utm_source LIKE '%au_mweb%'
 LIMIT 10
 ```
 
@@ -54,7 +54,7 @@ Entry event count + unique users.
 SELECT COUNT(*) AS entries, DISTINCTCOUNTHLL(user_id) AS unique_users
 FROM events
 WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('android','ios')
-  AND event_type='MENU_OPTION_CLICK' AND utm_medium='menu_screen_item' AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk')
+  AND event_type='MENU_OPTION_CLICK' AND utm_medium LIKE '%menu_screen_item%' AND (utm_campaign LIKE '%ai_astro_talk%' OR utm_campaign LIKE '%ai-astro-talk%')
 LIMIT 10
 ```
 
@@ -75,11 +75,11 @@ SELECT
   DISTINCTCOUNTHLL(CASE WHEN event_type='AI_ASTRO_CHAT_END_TIMEUP' THEN user_id END) AS s5_chat_completed
 FROM events
 WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('android','ios')
-  AND utm_medium='menu_screen_item' AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk')
+  AND utm_medium LIKE '%menu_screen_item%' AND (utm_campaign LIKE '%ai_astro_talk%' OR utm_campaign LIKE '%ai-astro-talk%')
   AND user_id IN (
     SELECT user_id FROM events
     WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('android','ios')
-      AND event_type='MENU_OPTION_CLICK' AND utm_medium='menu_screen_item' AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk') AND user_is_registered=true
+      AND event_type='MENU_OPTION_CLICK' AND utm_medium LIKE '%menu_screen_item%' AND (utm_campaign LIKE '%ai_astro_talk%' OR utm_campaign LIKE '%ai-astro-talk%') AND user_is_registered=true
   )
   AND event_type IN ('MENU_OPTION_CLICK','PAGE_VIEW','AI_ASTRO_CALL_CLICK','AI_ASTRO_CHAT_CLICK','AI_ASTRO_CALL_CONNECTED','AI_ASTRO_CHAT_CONNECTED','AI_ASTRO_CALL_END_TIMEUP','AI_ASTRO_CHAT_END_TIMEUP')
 ```
@@ -103,11 +103,11 @@ SELECT
   DISTINCTCOUNTHLL(CASE WHEN event_type='AI_ASTRO_CHAT_END_TIMEUP' THEN user_id END) AS s7_chat_completed
 FROM events
 WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('android','ios')
-  AND utm_medium='menu_screen_item' AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk')
+  AND utm_medium LIKE '%menu_screen_item%' AND (utm_campaign LIKE '%ai_astro_talk%' OR utm_campaign LIKE '%ai-astro-talk%')
   AND user_id IN (
     SELECT user_id FROM events
     WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('android','ios')
-      AND event_type='MENU_OPTION_CLICK' AND utm_medium='menu_screen_item' AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk') AND user_is_registered=false
+      AND event_type='MENU_OPTION_CLICK' AND utm_medium LIKE '%menu_screen_item%' AND (utm_campaign LIKE '%ai_astro_talk%' OR utm_campaign LIKE '%ai-astro-talk%') AND user_is_registered=false
   )
   AND event_type IN ('MENU_OPTION_CLICK','PAGE_VIEW','AI_ASTRO_CALL_CLICK','AI_ASTRO_CHAT_CLICK','AI_ASTRO_OTP_VERIFIED','AI_ASTRO_CALL_CONNECTED','AI_ASTRO_CHAT_CONNECTED','AI_ASTRO_CALL_END_TIMEUP','AI_ASTRO_CHAT_END_TIMEUP')
 ```
@@ -121,7 +121,7 @@ Entry event count + unique users.
 SELECT COUNT(*) AS entries, DISTINCTCOUNTHLL(user_id) AS unique_users
 FROM events
 WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('android','ios')
-  AND event_type='BOTTOM_NAVIGATION' AND utm_medium='bottom_bar' AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk')
+  AND event_type='BOTTOM_NAVIGATION' AND utm_medium LIKE '%bottom_bar%' AND (utm_campaign LIKE '%ai_astro_talk%' OR utm_campaign LIKE '%ai-astro-talk%')
 LIMIT 10
 ```
 
@@ -142,11 +142,11 @@ SELECT
   DISTINCTCOUNTHLL(CASE WHEN event_type='AI_ASTRO_CHAT_END_TIMEUP' THEN user_id END) AS s5_chat_completed
 FROM events
 WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('android','ios')
-  AND utm_medium='bottom_bar' AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk')
+  AND utm_medium LIKE '%bottom_bar%' AND (utm_campaign LIKE '%ai_astro_talk%' OR utm_campaign LIKE '%ai-astro-talk%')
   AND user_id IN (
     SELECT user_id FROM events
     WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('android','ios')
-      AND event_type='BOTTOM_NAVIGATION' AND utm_medium='bottom_bar' AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk') AND user_is_registered=true
+      AND event_type='BOTTOM_NAVIGATION' AND utm_medium LIKE '%bottom_bar%' AND (utm_campaign LIKE '%ai_astro_talk%' OR utm_campaign LIKE '%ai-astro-talk%') AND user_is_registered=true
   )
   AND event_type IN ('BOTTOM_NAVIGATION','PAGE_VIEW','AI_ASTRO_CALL_CLICK','AI_ASTRO_CHAT_CLICK','AI_ASTRO_CALL_CONNECTED','AI_ASTRO_CHAT_CONNECTED','AI_ASTRO_CALL_END_TIMEUP','AI_ASTRO_CHAT_END_TIMEUP')
 ```
@@ -170,11 +170,11 @@ SELECT
   DISTINCTCOUNTHLL(CASE WHEN event_type='AI_ASTRO_CHAT_END_TIMEUP' THEN user_id END) AS s7_chat_completed
 FROM events
 WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('android','ios')
-  AND utm_medium='bottom_bar' AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk')
+  AND utm_medium LIKE '%bottom_bar%' AND (utm_campaign LIKE '%ai_astro_talk%' OR utm_campaign LIKE '%ai-astro-talk%')
   AND user_id IN (
     SELECT user_id FROM events
     WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('android','ios')
-      AND event_type='BOTTOM_NAVIGATION' AND utm_medium='bottom_bar' AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk') AND user_is_registered=false
+      AND event_type='BOTTOM_NAVIGATION' AND utm_medium LIKE '%bottom_bar%' AND (utm_campaign LIKE '%ai_astro_talk%' OR utm_campaign LIKE '%ai-astro-talk%') AND user_is_registered=false
   )
   AND event_type IN ('BOTTOM_NAVIGATION','PAGE_VIEW','AI_ASTRO_CALL_CLICK','AI_ASTRO_CHAT_CLICK','AI_ASTRO_OTP_VERIFIED','AI_ASTRO_CALL_CONNECTED','AI_ASTRO_CHAT_CONNECTED','AI_ASTRO_CALL_END_TIMEUP','AI_ASTRO_CHAT_END_TIMEUP')
 ```
@@ -188,7 +188,7 @@ Entry event count + unique users.
 SELECT COUNT(*) AS entries, DISTINCTCOUNTHLL(user_id) AS unique_users
 FROM events
 WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('android','ios')
-  AND event_type='AI_ASTRO_DEEPLINK_OPEN' AND utm_medium='au_app' AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk') AND LOWER(utm_source) LIKE '%notification%'
+  AND event_type='AI_ASTRO_DEEPLINK_OPEN' AND utm_medium LIKE '%au_app%' AND (utm_campaign LIKE '%ai_astro_talk%' OR utm_campaign LIKE '%ai-astro-talk%') AND LOWER(utm_source) LIKE '%notification%'
 LIMIT 10
 ```
 
@@ -209,11 +209,11 @@ SELECT
   DISTINCTCOUNTHLL(CASE WHEN event_type='AI_ASTRO_CHAT_END_TIMEUP' THEN user_id END) AS s5_chat_completed
 FROM events
 WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('android','ios')
-  AND utm_medium='au_app' AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk') AND LOWER(utm_source) LIKE '%notification%'
+  AND utm_medium LIKE '%au_app%' AND (utm_campaign LIKE '%ai_astro_talk%' OR utm_campaign LIKE '%ai-astro-talk%') AND LOWER(utm_source) LIKE '%notification%'
   AND user_id IN (
     SELECT user_id FROM events
     WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('android','ios')
-      AND event_type='AI_ASTRO_DEEPLINK_OPEN' AND utm_medium='au_app' AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk') AND LOWER(utm_source) LIKE '%notification%' AND user_is_registered=true
+      AND event_type='AI_ASTRO_DEEPLINK_OPEN' AND utm_medium LIKE '%au_app%' AND (utm_campaign LIKE '%ai_astro_talk%' OR utm_campaign LIKE '%ai-astro-talk%') AND LOWER(utm_source) LIKE '%notification%' AND user_is_registered=true
   )
   AND event_type IN ('AI_ASTRO_DEEPLINK_OPEN','PAGE_VIEW','AI_ASTRO_CALL_CLICK','AI_ASTRO_CHAT_CLICK','AI_ASTRO_CALL_CONNECTED','AI_ASTRO_CHAT_CONNECTED','AI_ASTRO_CALL_END_TIMEUP','AI_ASTRO_CHAT_END_TIMEUP')
 ```
@@ -237,11 +237,11 @@ SELECT
   DISTINCTCOUNTHLL(CASE WHEN event_type='AI_ASTRO_CHAT_END_TIMEUP' THEN user_id END) AS s7_chat_completed
 FROM events
 WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('android','ios')
-  AND utm_medium='au_app' AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk') AND LOWER(utm_source) LIKE '%notification%'
+  AND utm_medium LIKE '%au_app%' AND (utm_campaign LIKE '%ai_astro_talk%' OR utm_campaign LIKE '%ai-astro-talk%') AND LOWER(utm_source) LIKE '%notification%'
   AND user_id IN (
     SELECT user_id FROM events
     WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('android','ios')
-      AND event_type='AI_ASTRO_DEEPLINK_OPEN' AND utm_medium='au_app' AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk') AND LOWER(utm_source) LIKE '%notification%' AND user_is_registered=false
+      AND event_type='AI_ASTRO_DEEPLINK_OPEN' AND utm_medium LIKE '%au_app%' AND (utm_campaign LIKE '%ai_astro_talk%' OR utm_campaign LIKE '%ai-astro-talk%') AND LOWER(utm_source) LIKE '%notification%' AND user_is_registered=false
   )
   AND event_type IN ('AI_ASTRO_DEEPLINK_OPEN','PAGE_VIEW','AI_ASTRO_CALL_CLICK','AI_ASTRO_CHAT_CLICK','AI_ASTRO_OTP_VERIFIED','AI_ASTRO_CALL_CONNECTED','AI_ASTRO_CHAT_CONNECTED','AI_ASTRO_CALL_END_TIMEUP','AI_ASTRO_CHAT_END_TIMEUP')
 ```
@@ -255,7 +255,7 @@ Entry event count + unique users.
 SELECT COUNT(*) AS entries, DISTINCTCOUNTHLL(user_id) AS unique_users
 FROM events
 WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('android','ios')
-  AND event_type='AI_ASTRO_BANNER_CLICK' AND flag_key LIKE 'top_banner_listing%' AND flag_variant LIKE '%V1_7%'
+  AND event_type='AI_ASTRO_BANNER_CLICK' AND flag_key LIKE '%top_banner_listing%' AND flag_variant LIKE '%V1_7%'
 LIMIT 10
 ```
 
@@ -276,11 +276,11 @@ SELECT
   DISTINCTCOUNTHLL(CASE WHEN event_type='AI_ASTRO_CHAT_END_TIMEUP' THEN user_id END) AS s5_chat_completed
 FROM events
 WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('android','ios')
-  AND flag_key LIKE 'top_banner_listing%' AND flag_variant LIKE '%V1_7%'
+  AND flag_key LIKE '%top_banner_listing%' AND flag_variant LIKE '%V1_7%'
   AND user_id IN (
     SELECT user_id FROM events
     WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('android','ios')
-      AND event_type='AI_ASTRO_BANNER_CLICK' AND flag_key LIKE 'top_banner_listing%' AND flag_variant LIKE '%V1_7%' AND user_is_registered=true
+      AND event_type='AI_ASTRO_BANNER_CLICK' AND flag_key LIKE '%top_banner_listing%' AND flag_variant LIKE '%V1_7%' AND user_is_registered=true
   )
   AND event_type IN ('AI_ASTRO_BANNER_CLICK','PAGE_VIEW','AI_ASTRO_CALL_CLICK','AI_ASTRO_CHAT_CLICK','AI_ASTRO_CALL_CONNECTED','AI_ASTRO_CHAT_CONNECTED','AI_ASTRO_CALL_END_TIMEUP','AI_ASTRO_CHAT_END_TIMEUP')
 ```
@@ -304,11 +304,11 @@ SELECT
   DISTINCTCOUNTHLL(CASE WHEN event_type='AI_ASTRO_CHAT_END_TIMEUP' THEN user_id END) AS s7_chat_completed
 FROM events
 WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('android','ios')
-  AND flag_key LIKE 'top_banner_listing%' AND flag_variant LIKE '%V1_7%'
+  AND flag_key LIKE '%top_banner_listing%' AND flag_variant LIKE '%V1_7%'
   AND user_id IN (
     SELECT user_id FROM events
     WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('android','ios')
-      AND event_type='AI_ASTRO_BANNER_CLICK' AND flag_key LIKE 'top_banner_listing%' AND flag_variant LIKE '%V1_7%' AND user_is_registered=false
+      AND event_type='AI_ASTRO_BANNER_CLICK' AND flag_key LIKE '%top_banner_listing%' AND flag_variant LIKE '%V1_7%' AND user_is_registered=false
   )
   AND event_type IN ('AI_ASTRO_BANNER_CLICK','PAGE_VIEW','AI_ASTRO_CALL_CLICK','AI_ASTRO_CHAT_CLICK','AI_ASTRO_OTP_VERIFIED','AI_ASTRO_CALL_CONNECTED','AI_ASTRO_CHAT_CONNECTED','AI_ASTRO_CALL_END_TIMEUP','AI_ASTRO_CHAT_END_TIMEUP')
 ```
@@ -322,7 +322,7 @@ Entry event count + unique users.
 SELECT COUNT(*) AS entries, DISTINCTCOUNTHLL(user_id) AS unique_users
 FROM events
 WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('web','mobile_web','tab_web','desktop')
-  AND event_type='AI_ASTRO_BANNER_CLICK' AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk') AND utm_medium='ai_astro_top_banner' AND utm_source='au_mweb'
+  AND event_type='AI_ASTRO_BANNER_CLICK' AND (utm_campaign LIKE '%ai_astro_talk%' OR utm_campaign LIKE '%ai-astro-talk%') AND utm_medium LIKE '%ai_astro_top_banner%' AND utm_source LIKE '%au_mweb%'
 LIMIT 10
 ```
 
@@ -343,11 +343,11 @@ SELECT
   DISTINCTCOUNTHLL(CASE WHEN event_type='AI_ASTRO_CHAT_END_TIMEUP' THEN user_id END) AS s5_chat_completed
 FROM events
 WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('web','mobile_web','tab_web','desktop')
-  AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk') AND utm_medium='ai_astro_top_banner' AND utm_source='au_mweb'
+  AND (utm_campaign LIKE '%ai_astro_talk%' OR utm_campaign LIKE '%ai-astro-talk%') AND utm_medium LIKE '%ai_astro_top_banner%' AND utm_source LIKE '%au_mweb%'
   AND user_id IN (
     SELECT user_id FROM events
     WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('web','mobile_web','tab_web','desktop')
-      AND event_type='AI_ASTRO_BANNER_CLICK' AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk') AND utm_medium='ai_astro_top_banner' AND utm_source='au_mweb' AND user_is_registered=true
+      AND event_type='AI_ASTRO_BANNER_CLICK' AND (utm_campaign LIKE '%ai_astro_talk%' OR utm_campaign LIKE '%ai-astro-talk%') AND utm_medium LIKE '%ai_astro_top_banner%' AND utm_source LIKE '%au_mweb%' AND user_is_registered=true
   )
   AND event_type IN ('AI_ASTRO_BANNER_VIEW','AI_ASTRO_BANNER_CLICK','PAGE_VIEW','AI_ASTRO_CALL_CLICK','AI_ASTRO_CHAT_CLICK','AI_ASTRO_CALL_CONNECTED','AI_ASTRO_CHAT_CONNECTED','AI_ASTRO_CALL_END_TIMEUP','AI_ASTRO_CHAT_END_TIMEUP')
 ```
@@ -371,11 +371,11 @@ SELECT
   DISTINCTCOUNTHLL(CASE WHEN event_type='AI_ASTRO_CHAT_END_TIMEUP' THEN user_id END) AS s7_chat_completed
 FROM events
 WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('web','mobile_web','tab_web','desktop')
-  AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk') AND utm_medium='ai_astro_top_banner' AND utm_source='au_mweb'
+  AND (utm_campaign LIKE '%ai_astro_talk%' OR utm_campaign LIKE '%ai-astro-talk%') AND utm_medium LIKE '%ai_astro_top_banner%' AND utm_source LIKE '%au_mweb%'
   AND user_id IN (
     SELECT user_id FROM events
     WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('web','mobile_web','tab_web','desktop')
-      AND event_type='AI_ASTRO_BANNER_CLICK' AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk') AND utm_medium='ai_astro_top_banner' AND utm_source='au_mweb' AND user_is_registered=false
+      AND event_type='AI_ASTRO_BANNER_CLICK' AND (utm_campaign LIKE '%ai_astro_talk%' OR utm_campaign LIKE '%ai-astro-talk%') AND utm_medium LIKE '%ai_astro_top_banner%' AND utm_source LIKE '%au_mweb%' AND user_is_registered=false
   )
   AND event_type IN ('AI_ASTRO_BANNER_VIEW','AI_ASTRO_BANNER_CLICK','PAGE_VIEW','AI_ASTRO_CALL_CLICK','AI_ASTRO_CHAT_CLICK','AI_ASTRO_OTP_VERIFIED','AI_ASTRO_CALL_CONNECTED','AI_ASTRO_CHAT_CONNECTED','AI_ASTRO_CALL_END_TIMEUP','AI_ASTRO_CHAT_END_TIMEUP')
 ```
@@ -389,7 +389,7 @@ Entry event count + unique users.
 SELECT COUNT(*) AS entries, DISTINCTCOUNTHLL(user_id) AS unique_users
 FROM events
 WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('web','mobile_web','tab_web','desktop')
-  AND event_type='PAGE_VIEW' AND utm_source='push_notification' AND utm_medium='au_web' AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk')
+  AND event_type='PAGE_VIEW' AND utm_source LIKE '%push_notification%' AND utm_medium LIKE '%au_web%' AND (utm_campaign LIKE '%ai_astro_talk%' OR utm_campaign LIKE '%ai-astro-talk%')
 LIMIT 10
 ```
 
@@ -400,7 +400,7 @@ LI cohort step-by-step (completion = END_TIMEUP only).
 
 ```sql
 SELECT
-  DISTINCTCOUNTHLL(CASE WHEN event_type='PAGE_VIEW' AND utm_source='push_notification' AND utm_medium='au_web' THEN user_id END) AS s1_notif_land_web,
+  DISTINCTCOUNTHLL(CASE WHEN event_type='PAGE_VIEW' AND utm_source LIKE '%push_notification%' AND utm_medium LIKE '%au_web%' THEN user_id END) AS s1_notif_land_web,
   DISTINCTCOUNTHLL(CASE WHEN event_type='PAGE_VIEW' AND screen_name='AiAstroListing' THEN user_id END) AS s2_listing_view,
   DISTINCTCOUNTHLL(CASE WHEN event_type='AI_ASTRO_CALL_CLICK' THEN user_id END) AS s3_call_click,
   DISTINCTCOUNTHLL(CASE WHEN event_type='AI_ASTRO_CHAT_CLICK' THEN user_id END) AS s3_chat_click,
@@ -410,11 +410,11 @@ SELECT
   DISTINCTCOUNTHLL(CASE WHEN event_type='AI_ASTRO_CHAT_END_TIMEUP' THEN user_id END) AS s5_chat_completed
 FROM events
 WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('web','mobile_web','tab_web','desktop')
-  AND utm_source='push_notification' AND utm_medium='au_web' AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk')
+  AND utm_source LIKE '%push_notification%' AND utm_medium LIKE '%au_web%' AND (utm_campaign LIKE '%ai_astro_talk%' OR utm_campaign LIKE '%ai-astro-talk%')
   AND user_id IN (
     SELECT user_id FROM events
     WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('web','mobile_web','tab_web','desktop')
-      AND event_type='PAGE_VIEW' AND utm_source='push_notification' AND utm_medium='au_web' AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk') AND user_is_registered=true
+      AND event_type='PAGE_VIEW' AND utm_source LIKE '%push_notification%' AND utm_medium LIKE '%au_web%' AND (utm_campaign LIKE '%ai_astro_talk%' OR utm_campaign LIKE '%ai-astro-talk%') AND user_is_registered=true
   )
   AND event_type IN ('PAGE_VIEW','PAGE_VIEW','AI_ASTRO_CALL_CLICK','AI_ASTRO_CHAT_CLICK','AI_ASTRO_CALL_CONNECTED','AI_ASTRO_CHAT_CONNECTED','AI_ASTRO_CALL_END_TIMEUP','AI_ASTRO_CHAT_END_TIMEUP')
 ```
@@ -426,7 +426,7 @@ NLI cohort (includes Login + OTP).
 
 ```sql
 SELECT
-  DISTINCTCOUNTHLL(CASE WHEN event_type='PAGE_VIEW' AND utm_source='push_notification' AND utm_medium='au_web' THEN user_id END) AS s1_notif_land_web,
+  DISTINCTCOUNTHLL(CASE WHEN event_type='PAGE_VIEW' AND utm_source LIKE '%push_notification%' AND utm_medium LIKE '%au_web%' THEN user_id END) AS s1_notif_land_web,
   DISTINCTCOUNTHLL(CASE WHEN event_type='PAGE_VIEW' AND screen_name='AiAstroListing' THEN user_id END) AS s2_listing_view,
   DISTINCTCOUNTHLL(CASE WHEN event_type='AI_ASTRO_CALL_CLICK' THEN user_id END) AS s3_call_click,
   DISTINCTCOUNTHLL(CASE WHEN event_type='AI_ASTRO_CHAT_CLICK' THEN user_id END) AS s3_chat_click,
@@ -438,11 +438,11 @@ SELECT
   DISTINCTCOUNTHLL(CASE WHEN event_type='AI_ASTRO_CHAT_END_TIMEUP' THEN user_id END) AS s7_chat_completed
 FROM events
 WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('web','mobile_web','tab_web','desktop')
-  AND utm_source='push_notification' AND utm_medium='au_web' AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk')
+  AND utm_source LIKE '%push_notification%' AND utm_medium LIKE '%au_web%' AND (utm_campaign LIKE '%ai_astro_talk%' OR utm_campaign LIKE '%ai-astro-talk%')
   AND user_id IN (
     SELECT user_id FROM events
     WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND platform IN ('web','mobile_web','tab_web','desktop')
-      AND event_type='PAGE_VIEW' AND utm_source='push_notification' AND utm_medium='au_web' AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk') AND user_is_registered=false
+      AND event_type='PAGE_VIEW' AND utm_source LIKE '%push_notification%' AND utm_medium LIKE '%au_web%' AND (utm_campaign LIKE '%ai_astro_talk%' OR utm_campaign LIKE '%ai-astro-talk%') AND user_is_registered=false
   )
   AND event_type IN ('PAGE_VIEW','PAGE_VIEW','AI_ASTRO_CALL_CLICK','AI_ASTRO_CHAT_CLICK','AI_ASTRO_OTP_VERIFIED','AI_ASTRO_CALL_CONNECTED','AI_ASTRO_CHAT_CONNECTED','AI_ASTRO_CALL_END_TIMEUP','AI_ASTRO_CHAT_END_TIMEUP')
 ```
