@@ -15,6 +15,9 @@ APP_PLATFORMS = "('android','ios')"
 # Web platforms as they actually appear in Pinot: mobile_web dominates,
 # tab_web for tablets, desktop/web legacy. Confirmed via probe on 2026-12-02.
 WEB_PLATFORMS = "('web','mobile_web','tab_web','desktop')"
+# Both hyphen and underscore variants appear in Pinot for the same campaign;
+# every EP accepts either so inconsistent logging doesn't drop events.
+CAMPAIGN_IN = "IN ('au-ai-astro-talk','au_ai_astro_talk')"
 
 # ---------------------------------------------------------------------------
 # ENTRY-POINT DEFINITIONS
@@ -26,8 +29,8 @@ ENTRY_POINTS = {
         "title": "Menu Bar (App)",
         "entry_event": "MENU_OPTION_CLICK",
         "step_label": "menu_click",
-        "downstream": "AND utm_medium='menu_screen_item' AND utm_campaign='au-ai-astro-talk'",
-        "sub_where": "AND event_type='MENU_OPTION_CLICK' AND utm_medium='menu_screen_item' AND utm_campaign='au-ai-astro-talk'",
+        "downstream": f"AND utm_medium='menu_screen_item' AND utm_campaign {CAMPAIGN_IN}",
+        "sub_where": f"AND event_type='MENU_OPTION_CLICK' AND utm_medium='menu_screen_item' AND utm_campaign {CAMPAIGN_IN}",
         "entry_case": "event_type='MENU_OPTION_CLICK'",
         "entry_events": "'MENU_OPTION_CLICK',",
     },
@@ -36,8 +39,8 @@ ENTRY_POINTS = {
         "title": "Bottom Navigation (App)",
         "entry_event": "BOTTOM_NAVIGATION",
         "step_label": "bottom_nav_click",
-        "downstream": "AND utm_medium='bottom_bar' AND utm_campaign='au_ai_astro_talk'",
-        "sub_where": "AND event_type='BOTTOM_NAVIGATION' AND utm_medium='bottom_bar' AND utm_campaign='au_ai_astro_talk'",
+        "downstream": f"AND utm_medium='bottom_bar' AND utm_campaign {CAMPAIGN_IN}",
+        "sub_where": f"AND event_type='BOTTOM_NAVIGATION' AND utm_medium='bottom_bar' AND utm_campaign {CAMPAIGN_IN}",
         "entry_case": "event_type='BOTTOM_NAVIGATION'",
         "entry_events": "'BOTTOM_NAVIGATION',",
     },
@@ -46,8 +49,8 @@ ENTRY_POINTS = {
         "title": "Notification Push (App)",
         "entry_event": "AI_ASTRO_DEEPLINK_OPEN",
         "step_label": "notif_open",
-        "downstream": "AND utm_medium='au_app' AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk') AND LOWER(utm_source) LIKE '%notification%'",
-        "sub_where": "AND event_type='AI_ASTRO_DEEPLINK_OPEN' AND utm_medium='au_app' AND utm_campaign IN ('au-ai-astro-talk','au_ai_astro_talk') AND LOWER(utm_source) LIKE '%notification%'",
+        "downstream": f"AND utm_medium='au_app' AND utm_campaign {CAMPAIGN_IN} AND LOWER(utm_source) LIKE '%notification%'",
+        "sub_where": f"AND event_type='AI_ASTRO_DEEPLINK_OPEN' AND utm_medium='au_app' AND utm_campaign {CAMPAIGN_IN} AND LOWER(utm_source) LIKE '%notification%'",
         "entry_case": "event_type='AI_ASTRO_DEEPLINK_OPEN'",
         "entry_events": "'AI_ASTRO_DEEPLINK_OPEN',",
     },
@@ -68,8 +71,8 @@ ENTRY_POINTS = {
         "title": "Banner (Web)",
         "entry_event": "AI_ASTRO_BANNER_CLICK",
         "step_label": "banner_click_web",
-        "downstream": "AND utm_campaign='au_ai_astro_talk' AND utm_medium='ai_astro_top_banner' AND utm_source='au_mweb'",
-        "sub_where": "AND event_type='AI_ASTRO_BANNER_CLICK' AND utm_campaign='au_ai_astro_talk' AND utm_medium='ai_astro_top_banner' AND utm_source='au_mweb'",
+        "downstream": f"AND utm_campaign {CAMPAIGN_IN} AND utm_medium='ai_astro_top_banner' AND utm_source='au_mweb'",
+        "sub_where": f"AND event_type='AI_ASTRO_BANNER_CLICK' AND utm_campaign {CAMPAIGN_IN} AND utm_medium='ai_astro_top_banner' AND utm_source='au_mweb'",
         "entry_case": "event_type='AI_ASTRO_BANNER_CLICK'",
         "entry_events": "'AI_ASTRO_BANNER_VIEW','AI_ASTRO_BANNER_CLICK',",
     },
@@ -78,9 +81,9 @@ ENTRY_POINTS = {
         "title": "Notification (Web)",
         "entry_event": "PAGE_VIEW",
         "step_label": "notif_land_web",
-        # Corrected UTMs: push_notification / au_web / au-ai-astro-talk
-        "downstream": "AND utm_source='push_notification' AND utm_medium='au_web' AND utm_campaign='au-ai-astro-talk'",
-        "sub_where": "AND event_type='PAGE_VIEW' AND utm_source='push_notification' AND utm_medium='au_web' AND utm_campaign='au-ai-astro-talk'",
+        # Push notification UTMs with campaign variant accepted either way
+        "downstream": f"AND utm_source='push_notification' AND utm_medium='au_web' AND utm_campaign {CAMPAIGN_IN}",
+        "sub_where": f"AND event_type='PAGE_VIEW' AND utm_source='push_notification' AND utm_medium='au_web' AND utm_campaign {CAMPAIGN_IN}",
         "entry_case": "event_type='PAGE_VIEW' AND utm_source='push_notification' AND utm_medium='au_web'",
         "entry_events": "'PAGE_VIEW',",
     },
@@ -189,7 +192,7 @@ def q_app_installs(date: str) -> str:
 FROM events
 WHERE event_date_ist='{date}' AND property_id='{PROP}'
   AND event_type='APP_INSTALL'
-  AND utm_campaign='au-ai-astro-talk'
+  AND utm_campaign {CAMPAIGN_IN}
   AND utm_source='au_mweb'
 LIMIT 10"""
 
