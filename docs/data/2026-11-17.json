@@ -1,6 +1,6 @@
 {
   "date": "2026-11-17",
-  "generated_at": "2026-12-03T09:57:10.139440+00:00",
+  "generated_at": "2026-12-03T10:30:07.451684+00:00",
   "pinot": {
     "smoke": [
       {
@@ -131,51 +131,51 @@
       "s7_chat_completed": 1
     },
     "ep_N_id": {
-      "entries": 1,
-      "unique_users": 1
+      "entries": 804,
+      "unique_users": 804
     },
     "ep_N_li": {
-      "s1_notif_open": 2,
-      "s2_listing_view": 2,
-      "s3_call_click": 1,
-      "s3_chat_click": 1,
-      "s4_call_connected": 1,
-      "s4_chat_connected": 1,
-      "s5_call_completed": 1,
-      "s5_chat_completed": 1
+      "s1_notif_open": 463,
+      "s2_listing_view": 336,
+      "s3_call_click": 11,
+      "s3_chat_click": 3,
+      "s4_call_connected": 45,
+      "s4_chat_connected": 36,
+      "s5_call_completed": 8,
+      "s5_chat_completed": 9
     },
     "ep_N_nli": {
-      "s1_notif_open": 0,
-      "s2_listing_view": 0,
-      "s3_call_click": 0,
-      "s3_chat_click": 0,
-      "s4_login_screen_view": 0,
-      "s5_login_success": 0,
-      "s6_call_connected": 0,
-      "s6_chat_connected": 0,
-      "s7_call_completed": 0,
-      "s7_chat_completed": 0
+      "s1_notif_open": 318,
+      "s2_listing_view": 200,
+      "s3_call_click": 7,
+      "s3_chat_click": 1,
+      "s4_login_screen_view": 40,
+      "s5_login_success": 1,
+      "s6_call_connected": 1,
+      "s6_chat_connected": 1,
+      "s7_call_completed": 1,
+      "s7_chat_completed": 1
     },
     "ep_Bn_id": {
-      "entries": 38,
-      "unique_users": 26
+      "entries": 149,
+      "unique_users": 106
     },
     "ep_Bn_li": {
-      "s1_banner_click": 24,
-      "s2_listing_view": 24,
-      "s3_call_click": 11,
-      "s3_chat_click": 6,
-      "s4_call_connected": 11,
-      "s4_chat_connected": 7,
-      "s5_call_completed": 6,
-      "s5_chat_completed": 4
+      "s1_banner_click": 75,
+      "s2_listing_view": 75,
+      "s3_call_click": 24,
+      "s3_chat_click": 15,
+      "s4_call_connected": 20,
+      "s4_chat_connected": 19,
+      "s5_call_completed": 8,
+      "s5_chat_completed": 7
     },
     "ep_Bn_nli": {
-      "s1_banner_click": 5,
-      "s2_listing_view": 3,
-      "s3_call_click": 2,
-      "s3_chat_click": 1,
-      "s4_login_screen_view": 4,
+      "s1_banner_click": 32,
+      "s2_listing_view": 31,
+      "s3_call_click": 6,
+      "s3_chat_click": 5,
+      "s4_login_screen_view": 14,
       "s5_login_success": 1,
       "s6_call_connected": 1,
       "s6_chat_connected": 1,
@@ -238,29 +238,17 @@
   "pinot_errors": {},
   "yukti": {
     "stats": {
-      "app": {
-        "total_users": 427,
-        "total_conversations": 693,
-        "total_agents": 4,
-        "today_count": 0,
-        "repeat_consultations": 531,
-        "repeat_today": 0,
-        "repeat_percentage": 76.6
-      },
-      "web": {
-        "total_users": 450,
-        "total_conversations": 723,
-        "total_agents": 4,
-        "today_count": 0,
-        "repeat_consultations": 544,
-        "repeat_today": 0,
-        "repeat_percentage": 75.2
-      },
-      "repeat_percentage_overall": 75.9,
-      "repeat_percentage_app": 76.6,
-      "repeat_percentage_web": 75.2,
+      "property": "Amar Ujala",
+      "total_conversations": 1416,
+      "total_users": 450,
+      "total_agents": 4,
+      "repeat_consultations": 966,
+      "repeat_percentage_overall": 68.2,
+      "repeat_percentage_app": 19.2,
+      "repeat_percentage_web": 910.0,
       "total_users_app": 427,
-      "total_users_web": 450
+      "total_users_web": 450,
+      "repeat_percentage": 68.2
     },
     "astrologers": [
       {
@@ -347,7 +335,8 @@
       "web_chats": 24,
       "app_chats": 368,
       "overall_calls": 1024,
-      "overall_chats": 392
+      "overall_chats": 392,
+      "overall_convs": 1416
     },
     "categories": [
       {
@@ -432,8 +421,11 @@
       }
     ],
     "raw_count": 1416,
-    "raw_count_app": 693,
-    "raw_count_web": 723
+    "raw_count_app": 1386,
+    "raw_count_web": 30,
+    "property_filter": "Amar Ujala",
+    "api_raw_count_app": 693,
+    "api_raw_count_web": 723
   },
   "yukti_error": null
 }

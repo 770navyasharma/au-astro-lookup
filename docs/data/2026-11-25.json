@@ -1,6 +1,6 @@
 {
   "date": "2026-11-25",
-  "generated_at": "2026-12-03T10:01:33.686645+00:00",
+  "generated_at": "2026-12-03T10:36:12.247946+00:00",
   "pinot": {
     "smoke": [
       {
@@ -131,51 +131,51 @@
       "s7_chat_completed": 1
     },
     "ep_N_id": {
-      "entries": 0,
-      "unique_users": 0
+      "entries": 13,
+      "unique_users": 12
     },
     "ep_N_li": {
-      "s1_notif_open": 0,
-      "s2_listing_view": 0,
-      "s3_call_click": 0,
-      "s3_chat_click": 0,
-      "s4_call_connected": 0,
-      "s4_chat_connected": 0,
-      "s5_call_completed": 0,
-      "s5_chat_completed": 0
+      "s1_notif_open": 10,
+      "s2_listing_view": 9,
+      "s3_call_click": 1,
+      "s3_chat_click": 1,
+      "s4_call_connected": 4,
+      "s4_chat_connected": 1,
+      "s5_call_completed": 1,
+      "s5_chat_completed": 1
     },
     "ep_N_nli": {
-      "s1_notif_open": 0,
-      "s2_listing_view": 0,
-      "s3_call_click": 0,
-      "s3_chat_click": 0,
-      "s4_login_screen_view": 0,
-      "s5_login_success": 0,
-      "s6_call_connected": 0,
-      "s6_chat_connected": 0,
-      "s7_call_completed": 0,
-      "s7_chat_completed": 0
+      "s1_notif_open": 4,
+      "s2_listing_view": 4,
+      "s3_call_click": 1,
+      "s3_chat_click": 1,
+      "s4_login_screen_view": 1,
+      "s5_login_success": 1,
+      "s6_call_connected": 1,
+      "s6_chat_connected": 1,
+      "s7_call_completed": 1,
+      "s7_chat_completed": 1
     },
     "ep_Bn_id": {
-      "entries": 37,
-      "unique_users": 23
+      "entries": 277,
+      "unique_users": 139
     },
     "ep_Bn_li": {
-      "s1_banner_click": 19,
-      "s2_listing_view": 19,
-      "s3_call_click": 6,
-      "s3_chat_click": 7,
-      "s4_call_connected": 5,
-      "s4_chat_connected": 7,
-      "s5_call_completed": 4,
-      "s5_chat_completed": 5
+      "s1_banner_click": 85,
+      "s2_listing_view": 85,
+      "s3_call_click": 11,
+      "s3_chat_click": 15,
+      "s4_call_connected": 10,
+      "s4_chat_connected": 15,
+      "s5_call_completed": 6,
+      "s5_chat_completed": 8
     },
     "ep_Bn_nli": {
-      "s1_banner_click": 7,
-      "s2_listing_view": 7,
-      "s3_call_click": 3,
-      "s3_chat_click": 1,
-      "s4_login_screen_view": 3,
+      "s1_banner_click": 53,
+      "s2_listing_view": 53,
+      "s3_call_click": 6,
+      "s3_chat_click": 4,
+      "s4_login_screen_view": 9,
       "s5_login_success": 1,
       "s6_call_connected": 1,
       "s6_chat_connected": 1,
@@ -238,40 +238,19 @@
   "pinot_errors": {},
   "yukti": {
     "stats": {
-      "app": {
-        "total_users": 357,
-        "total_conversations": 551,
-        "total_agents": 4,
-        "today_count": 0,
-        "repeat_consultations": 419,
-        "repeat_today": 0,
-        "repeat_percentage": 76
-      },
-      "web": {
-        "total_users": 380,
-        "total_conversations": 583,
-        "total_agents": 5,
-        "today_count": 0,
-        "repeat_consultations": 436,
-        "repeat_today": 0,
-        "repeat_percentage": 74.8
-      },
-      "repeat_percentage_overall": 75.4,
-      "repeat_percentage_app": 76.0,
-      "repeat_percentage_web": 74.8,
+      "property": "Amar Ujala",
+      "total_conversations": 1132,
+      "total_users": 380,
+      "total_agents": 4,
+      "repeat_consultations": 752,
+      "repeat_percentage_overall": 66.4,
+      "repeat_percentage_app": 17.6,
+      "repeat_percentage_web": 670.0,
       "total_users_app": 357,
-      "total_users_web": 380
+      "total_users_web": 380,
+      "repeat_percentage": 66.4
     },
     "astrologers": [
-      {
-        "name": "Astro Neha Sharma",
-        "platform": "unknown",
-        "calls": 0,
-        "chats": 2,
-        "avg_call_duration": 0,
-        "avg_chat_duration": 945.5,
-        "total": 2
-      },
       {
         "name": "Dr. Priya Verma",
         "platform": "app",
@@ -356,7 +335,8 @@
       "web_chats": 16,
       "app_chats": 278,
       "overall_calls": 838,
-      "overall_chats": 294
+      "overall_chats": 294,
+      "overall_convs": 1132
     },
     "categories": [
       {
@@ -440,9 +420,12 @@
         "count": 2
       }
     ],
-    "raw_count": 1134,
-    "raw_count_app": 551,
-    "raw_count_web": 583
+    "raw_count": 1132,
+    "raw_count_app": 1102,
+    "raw_count_web": 30,
+    "property_filter": "Amar Ujala",
+    "api_raw_count_app": 551,
+    "api_raw_count_web": 583
   },
   "yukti_error": null
 }

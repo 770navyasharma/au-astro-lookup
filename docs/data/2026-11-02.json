@@ -1,6 +1,6 @@
 {
   "date": "2026-11-02",
-  "generated_at": "2026-12-03T09:51:57.712764+00:00",
+  "generated_at": "2026-12-03T10:23:14.336742+00:00",
   "pinot": {
     "smoke": [
       {
@@ -157,25 +157,25 @@
       "s7_chat_completed": 0
     },
     "ep_Bn_id": {
-      "entries": 27,
-      "unique_users": 24
+      "entries": 135,
+      "unique_users": 106
     },
     "ep_Bn_li": {
-      "s1_banner_click": 20,
-      "s2_listing_view": 20,
-      "s3_call_click": 6,
+      "s1_banner_click": 74,
+      "s2_listing_view": 74,
+      "s3_call_click": 22,
       "s3_chat_click": 1,
-      "s4_call_connected": 6,
+      "s4_call_connected": 20,
       "s4_chat_connected": 1,
-      "s5_call_completed": 2,
+      "s5_call_completed": 8,
       "s5_chat_completed": 1
     },
     "ep_Bn_nli": {
-      "s1_banner_click": 7,
-      "s2_listing_view": 7,
-      "s3_call_click": 2,
+      "s1_banner_click": 38,
+      "s2_listing_view": 35,
+      "s3_call_click": 8,
       "s3_chat_click": 1,
-      "s4_login_screen_view": 2,
+      "s4_login_screen_view": 10,
       "s5_login_success": 1,
       "s6_call_connected": 1,
       "s6_chat_connected": 1,
@@ -238,29 +238,17 @@
   "pinot_errors": {},
   "yukti": {
     "stats": {
-      "app": {
-        "total_users": 130,
-        "total_conversations": 228,
-        "total_agents": 5,
-        "today_count": 0,
-        "repeat_consultations": 190,
-        "repeat_today": 0,
-        "repeat_percentage": 83.3
-      },
-      "web": {
-        "total_users": 162,
-        "total_conversations": 264,
-        "total_agents": 5,
-        "today_count": 0,
-        "repeat_consultations": 200,
-        "repeat_today": 0,
-        "repeat_percentage": 75.8
-      },
-      "repeat_percentage_overall": 79.3,
-      "repeat_percentage_app": 83.3,
-      "repeat_percentage_web": 75.8,
-      "total_users_app": 130,
-      "total_users_web": 162
+      "property": "Amar Ujala",
+      "total_conversations": 488,
+      "total_users": 161,
+      "total_agents": 4,
+      "repeat_consultations": 327,
+      "repeat_percentage_overall": 67.0,
+      "repeat_percentage_app": 21.5,
+      "repeat_percentage_web": 280.6,
+      "total_users_app": 129,
+      "total_users_web": 161,
+      "repeat_percentage": 67.0
     },
     "astrologers": [
       {
@@ -280,15 +268,6 @@
         "avg_call_duration": 97.2,
         "avg_chat_duration": 180.3,
         "total": 10
-      },
-      {
-        "name": "Love Guru Shreya",
-        "platform": "app",
-        "calls": 2,
-        "chats": 2,
-        "avg_call_duration": 91.0,
-        "avg_chat_duration": 100.0,
-        "total": 4
       },
       {
         "name": "Maha Guru",
@@ -348,15 +327,16 @@
     "avg_duration": {
       "web": 78.3,
       "app": 96.0,
-      "overall": 95.5
+      "overall": 95.6
     },
     "totals": {
       "web_calls": 12,
-      "app_calls": 442,
+      "app_calls": 440,
       "web_chats": 24,
-      "app_chats": 14,
-      "overall_calls": 454,
-      "overall_chats": 38
+      "app_chats": 12,
+      "overall_calls": 452,
+      "overall_chats": 36,
+      "overall_convs": 488
     },
     "categories": [
       {
@@ -440,9 +420,12 @@
         "count": 2
       }
     ],
-    "raw_count": 492,
-    "raw_count_app": 228,
-    "raw_count_web": 264
+    "raw_count": 488,
+    "raw_count_app": 452,
+    "raw_count_web": 36,
+    "property_filter": "Amar Ujala",
+    "api_raw_count_app": 228,
+    "api_raw_count_web": 264
   },
   "yukti_error": null
 }

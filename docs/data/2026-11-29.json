@@ -1,6 +1,6 @@
 {
   "date": "2026-11-29",
-  "generated_at": "2026-12-03T10:03:48.933346+00:00",
+  "generated_at": "2026-12-03T10:39:50.099926+00:00",
   "pinot": {
     "smoke": [
       {
@@ -131,51 +131,51 @@
       "s7_chat_completed": 1
     },
     "ep_N_id": {
-      "entries": 8,
-      "unique_users": 3
+      "entries": 678,
+      "unique_users": 733
     },
     "ep_N_li": {
-      "s1_notif_open": 4,
-      "s2_listing_view": 4,
-      "s3_call_click": 1,
-      "s3_chat_click": 1,
-      "s4_call_connected": 3,
-      "s4_chat_connected": 2,
-      "s5_call_completed": 1,
-      "s5_chat_completed": 2
+      "s1_notif_open": 371,
+      "s2_listing_view": 282,
+      "s3_call_click": 6,
+      "s3_chat_click": 3,
+      "s4_call_connected": 47,
+      "s4_chat_connected": 10,
+      "s5_call_completed": 12,
+      "s5_chat_completed": 6
     },
     "ep_N_nli": {
-      "s1_notif_open": 0,
-      "s2_listing_view": 0,
-      "s3_call_click": 0,
-      "s3_chat_click": 0,
-      "s4_login_screen_view": 0,
-      "s5_login_success": 0,
-      "s6_call_connected": 0,
-      "s6_chat_connected": 0,
-      "s7_call_completed": 0,
-      "s7_chat_completed": 0
+      "s1_notif_open": 328,
+      "s2_listing_view": 188,
+      "s3_call_click": 5,
+      "s3_chat_click": 4,
+      "s4_login_screen_view": 40,
+      "s5_login_success": 1,
+      "s6_call_connected": 1,
+      "s6_chat_connected": 1,
+      "s7_call_completed": 1,
+      "s7_chat_completed": 1
     },
     "ep_Bn_id": {
-      "entries": 34,
-      "unique_users": 18
+      "entries": 401,
+      "unique_users": 93
     },
     "ep_Bn_li": {
-      "s1_banner_click": 13,
-      "s2_listing_view": 13,
-      "s3_call_click": 3,
-      "s3_chat_click": 5,
-      "s4_call_connected": 3,
-      "s4_chat_connected": 5,
-      "s5_call_completed": 3,
-      "s5_chat_completed": 3
+      "s1_banner_click": 61,
+      "s2_listing_view": 61,
+      "s3_call_click": 10,
+      "s3_chat_click": 10,
+      "s4_call_connected": 8,
+      "s4_chat_connected": 10,
+      "s5_call_completed": 7,
+      "s5_chat_completed": 6
     },
     "ep_Bn_nli": {
-      "s1_banner_click": 7,
-      "s2_listing_view": 7,
-      "s3_call_click": 3,
-      "s3_chat_click": 3,
-      "s4_login_screen_view": 4,
+      "s1_banner_click": 36,
+      "s2_listing_view": 36,
+      "s3_call_click": 6,
+      "s3_chat_click": 6,
+      "s4_login_screen_view": 10,
       "s5_login_success": 1,
       "s6_call_connected": 1,
       "s6_chat_connected": 1,
@@ -209,58 +209,46 @@
       "s7_chat_completed": 1
     },
     "ep_WN_id": {
-      "entries": 0,
-      "unique_users": 0
+      "entries": 295,
+      "unique_users": 119
     },
     "ep_WN_li": {
-      "s1_notif_land_web": 0,
-      "s2_listing_view": 0,
-      "s3_call_click": 0,
-      "s3_chat_click": 0,
-      "s4_call_connected": 0,
-      "s4_chat_connected": 0,
-      "s5_call_completed": 0,
-      "s5_chat_completed": 0
+      "s1_notif_land_web": 18,
+      "s2_listing_view": 18,
+      "s3_call_click": 2,
+      "s3_chat_click": 1,
+      "s4_call_connected": 2,
+      "s4_chat_connected": 2,
+      "s5_call_completed": 1,
+      "s5_chat_completed": 2
     },
     "ep_WN_nli": {
-      "s1_notif_land_web": 0,
-      "s2_listing_view": 0,
-      "s3_call_click": 0,
-      "s3_chat_click": 0,
-      "s4_login_screen_view": 0,
-      "s5_login_success": 0,
-      "s6_call_connected": 0,
-      "s6_chat_connected": 0,
-      "s7_call_completed": 0,
-      "s7_chat_completed": 0
+      "s1_notif_land_web": 103,
+      "s2_listing_view": 103,
+      "s3_call_click": 1,
+      "s3_chat_click": 3,
+      "s4_login_screen_view": 92,
+      "s5_login_success": 1,
+      "s6_call_connected": 1,
+      "s6_chat_connected": 1,
+      "s7_call_completed": 1,
+      "s7_chat_completed": 1
     }
   },
   "pinot_errors": {},
   "yukti": {
     "stats": {
-      "app": {
-        "total_users": 454,
-        "total_conversations": 759,
-        "total_agents": 4,
-        "today_count": 0,
-        "repeat_consultations": 577,
-        "repeat_today": 0,
-        "repeat_percentage": 76
-      },
-      "web": {
-        "total_users": 465,
-        "total_conversations": 774,
-        "total_agents": 4,
-        "today_count": 0,
-        "repeat_consultations": 584,
-        "repeat_today": 0,
-        "repeat_percentage": 75.5
-      },
-      "repeat_percentage_overall": 75.7,
-      "repeat_percentage_app": 76.0,
-      "repeat_percentage_web": 75.5,
+      "property": "Amar Ujala",
+      "total_conversations": 1533,
+      "total_users": 465,
+      "total_agents": 4,
+      "repeat_consultations": 1068,
+      "repeat_percentage_overall": 69.7,
+      "repeat_percentage_app": 20.1,
+      "repeat_percentage_web": 2060.0,
       "total_users_app": 454,
-      "total_users_web": 465
+      "total_users_web": 465,
+      "repeat_percentage": 69.7
     },
     "astrologers": [
       {
@@ -338,7 +326,8 @@
       "web_chats": 12,
       "app_chats": 354,
       "overall_calls": 1167,
-      "overall_chats": 366
+      "overall_chats": 366,
+      "overall_convs": 1533
     },
     "categories": [
       {
@@ -423,8 +412,11 @@
       }
     ],
     "raw_count": 1533,
-    "raw_count_app": 759,
-    "raw_count_web": 774
+    "raw_count_app": 1518,
+    "raw_count_web": 15,
+    "property_filter": "Amar Ujala",
+    "api_raw_count_app": 759,
+    "api_raw_count_web": 774
   },
   "yukti_error": null
 }
