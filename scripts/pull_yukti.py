@@ -64,28 +64,31 @@ def _normalize_platform(raw) -> str:
     return "unknown"
 
 
-def _ingest_page(convs, per_astro, categories):
+def _ingest_page(convs, per_astro):
+    """Per-conversation aggregation (astrologer × platform, duration totals)."""
     for c in convs:
         name = c.get("agent_name") or "Unknown"
         plat = _normalize_platform(c.get("platform"))
         ctype = (c.get("conv_type") or "").lower()
         duration = c.get("duration") or 0
-        cat = (c.get("category") or c.get("topic") or c.get("tag") or "").strip() or "Uncategorized"
 
         key = (name, plat)
         row = per_astro[key]
         if ctype == "call":
             row["calls"] += 1
             row["call_duration_total"] += int(duration)
-            categories[cat] += 1
         elif ctype == "chat":
             row["chats"] += 1
             row["chat_duration_total"] += int(duration)
-            categories[cat] += 1
 
 
-def _pull_platform(session, date: str, platform: str, per_astro, categories):
-    """Paginate one platform and return its stats block."""
+def _pull_platform(session, date: str, platform: str, per_astro, suggested_categories):
+    """Paginate one platform. Returns (stats, raw_count).
+
+    Also merges `suggested_categories` (LLM-generated topic tags) from the
+    first page's response into the shared accumulator. Confirmed via network
+    probe: category tags live at root.suggested_categories = [{name, total}].
+    """
     try:
         first = _fetch_page(session, date, 1, platform)
     except YuktiError as e:
@@ -97,12 +100,19 @@ def _pull_platform(session, date: str, platform: str, per_astro, categories):
     total_pages = pagination.get("total_pages", 1)
     raw_count = pagination.get("total_count", 0)
 
-    _ingest_page(first.get("recent", []), per_astro, categories)
+    # Suggested categories live at the top level of the response
+    for item in (first.get("suggested_categories") or []):
+        n = (item.get("name") or "").strip()
+        if not n:
+            continue
+        suggested_categories[n] += int(item.get("total") or 0)
+
+    _ingest_page(first.get("recent", []), per_astro)
 
     for p in range(2, total_pages + 1):
         try:
             page_data = _fetch_page(session, date, p, platform)
-            _ingest_page(page_data.get("recent", []), per_astro, categories)
+            _ingest_page(page_data.get("recent", []), per_astro)
             time.sleep(0.15)
         except YuktiError as e:
             print(f"  warning ({platform}): skipping page {p}: {e}")
@@ -117,10 +127,10 @@ def fetch_yukti_day(date: str) -> dict:
     per_astro = defaultdict(
         lambda: {"calls": 0, "chats": 0, "call_duration_total": 0, "chat_duration_total": 0}
     )
-    categories = Counter()
+    suggested_categories = Counter()
 
-    app_stats, app_raw = _pull_platform(session, date, "app", per_astro, categories)
-    web_stats, web_raw = _pull_platform(session, date, "web", per_astro, categories)
+    app_stats, app_raw = _pull_platform(session, date, "app", per_astro, suggested_categories)
+    web_stats, web_raw = _pull_platform(session, date, "web", per_astro, suggested_categories)
 
     # Build astrologers list
     astrologers = []
@@ -177,8 +187,8 @@ def fetch_yukti_day(date: str) -> dict:
     else:
         repeat_pct_overall = 0
 
-    # Top categories (overall)
-    top_categories = [{"name": k, "count": v} for k, v in categories.most_common(20)]
+    # Top categories — from Yukti's `suggested_categories` (LLM-tagged)
+    top_categories = [{"name": k, "count": v} for k, v in suggested_categories.most_common(20)]
 
     return {
         "stats": {
