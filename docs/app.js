@@ -1,35 +1,29 @@
 // =============================================================================
-// AI Astro Lookup Dashboard — v2
-// Range / Day / Month views · KPI tiles · Entry-point ranking · Split ·
-// Day-wise funnel · Duration · Top Categories · Full per-EP funnels (App + Web)
+// AI Astro Lookup Dashboard — v2.4 (tabbed)
+// Range / Day / Month views · tabs · KPI tiles · 10-stage ranking ·
+// Day-wise multi-select · Split · Full funnels · Categories · Light/Dark theme
 // =============================================================================
 
-// -----------------------------------------------------------------------------
-// USERS — username + SHA-256 of password. Generate hashes via gen-pw-hash.html
-// -----------------------------------------------------------------------------
 const USERS = [
   { username: "navya", hash: "[REMOVED_HASH]" },
   { username: "purav", hash: "[REMOVED_HASH]" },
   { username: "guest", hash: "[REMOVED_HASH]" },
 ];
 
-// Entry-point metadata (must match pinot_queries.py ENTRY_POINTS keys)
 const ENTRY_POINTS = {
   M:   { title: "Menu Bar",             channel: "app", note: "utm_medium=menu_screen_item" },
   B:   { title: "Bottom Nav",           channel: "app", note: "utm_medium=bottom_bar" },
   N:   { title: "Notification (Push)",  channel: "app", note: "utm_medium=au_app + utm_source like %notification%" },
-  Bn:  { title: "Banner (Story+Listing)", channel: "app", note: "flag_key=top_banner_listing V1_7 — ⚠️ over-counts", warn: true },
+  Bn:  { title: "Banner (Story+Listing)", channel: "app", note: "flag_key LIKE top_banner_listing V1_7 — ⚠️ over-counts", warn: true },
   WBn: { title: "Banner (Web)",         channel: "web", note: "utmCampaign=au_ai_astro_talk · utmMedium=ai_astro_top_banner · utmSource=au_mweb" },
-  WN:  { title: "Notification (Web)",   channel: "web", note: "utmSource LIKE %notification%" },
+  WN:  { title: "Notification (Web)",   channel: "web", note: "utm_source=push_notification · utm_medium=au_web · utm_campaign=au-ai-astro-talk" },
 };
-
-// Map entry-step keys in Pinot output back to label
 const ENTRY_KEYS = {
   M: "menu_click", B: "bottom_nav_click", N: "notif_open", Bn: "banner_click",
   WBn: "banner_click_web", WN: "notif_land_web",
 };
 
-// Full funnel stages — LI + NLI
+// Full funnel stages (per-EP card)
 const ALL_STAGES = [
   { label: "Entry",              liKey: "s1_{entry}",         nliKey: "s1_{entry}" },
   { label: "Listing view",       liKey: "s2_listing_view",    nliKey: "s2_listing_view" },
@@ -43,14 +37,38 @@ const ALL_STAGES = [
   { label: "Chat completed",     liKey: "s5_chat_completed",  nliKey: "s7_chat_completed" },
 ];
 
-// Rank-table / split stages (collapsed labels)
+// For ranking — full set of stages (collapsed labels + combined/split)
 const RANK_STAGES = [
-  { label: "Entry",     keys: { li: "s1_{entry}", nli: "s1_{entry}" } },
-  { label: "Listing",   keys: { li: "s2_listing_view", nli: "s2_listing_view" } },
-  { label: "Click",     keys: { li: ["s3_call_click","s3_chat_click"], nli: ["s3_call_click","s3_chat_click"] } },
-  { label: "Connected", keys: { li: ["s4_call_connected","s4_chat_connected"], nli: ["s6_call_connected","s6_chat_connected"] } },
-  { label: "Completed", keys: { li: ["s5_call_completed","s5_chat_completed"], nli: ["s7_call_completed","s7_chat_completed"] } },
+  { label: "Entry",           keys: { li: "s1_{entry}",         nli: "s1_{entry}" } },
+  { label: "Listing",         keys: { li: "s2_listing_view",    nli: "s2_listing_view" } },
+  { label: "Call click",      keys: { li: "s3_call_click",      nli: "s3_call_click" } },
+  { label: "Chat click",      keys: { li: "s3_chat_click",      nli: "s3_chat_click" } },
+  { label: "Login screen",    keys: { li: null,                 nli: "s4_login_screen_view" } },
+  { label: "Login OTP",       keys: { li: null,                 nli: "s5_login_success" } },
+  { label: "Call connected",  keys: { li: "s4_call_connected",  nli: "s6_call_connected" } },
+  { label: "Chat connected",  keys: { li: "s4_chat_connected",  nli: "s6_chat_connected" } },
+  { label: "Call completed",  keys: { li: "s5_call_completed",  nli: "s7_call_completed" } },
+  { label: "Chat completed",  keys: { li: "s5_chat_completed",  nli: "s7_chat_completed" } },
 ];
+
+// For day-wise trends — combined + split options
+const DAILY_STAGES = [
+  { label: "Entry",           kind: "single", li: "s1_{entry}",         nli: "s1_{entry}" },
+  { label: "Listing",         kind: "single", li: "s2_listing_view",    nli: "s2_listing_view" },
+  { label: "Call click",      kind: "single", li: "s3_call_click",      nli: "s3_call_click" },
+  { label: "Chat click",      kind: "single", li: "s3_chat_click",      nli: "s3_chat_click" },
+  { label: "Click (combined)",kind: "combo",  li: ["s3_call_click","s3_chat_click"], nli: ["s3_call_click","s3_chat_click"] },
+  { label: "Login screen",    kind: "single", li: null,                 nli: "s4_login_screen_view" },
+  { label: "Login OTP",       kind: "single", li: null,                 nli: "s5_login_success" },
+  { label: "Call connected",  kind: "single", li: "s4_call_connected",  nli: "s6_call_connected" },
+  { label: "Chat connected",  kind: "single", li: "s4_chat_connected",  nli: "s6_chat_connected" },
+  { label: "Connected (combined)", kind: "combo", li: ["s4_call_connected","s4_chat_connected"], nli: ["s6_call_connected","s6_chat_connected"] },
+  { label: "Call completed",  kind: "single", li: "s5_call_completed",  nli: "s7_call_completed" },
+  { label: "Chat completed",  kind: "single", li: "s5_chat_completed",  nli: "s7_chat_completed" },
+  { label: "Completed (combined)", kind: "combo", li: ["s5_call_completed","s5_chat_completed"], nli: ["s7_call_completed","s7_chat_completed"] },
+];
+
+const STAGE_PALETTE = ["#C8102E","#0F7B6C","#B45309","#6B4EFF","#1A1815","#A555CC","#E6963B","#2F8DEE","#D63384","#20C997"];
 
 // =============================================================================
 // STATE
@@ -58,10 +76,12 @@ const RANK_STAGES = [
 const state = {
   index: null,
   cache: new Map(),
-  view: "range",                 // range | day | month
-  channel: "all",                // all | app | web
+  view: "range",
+  channel: "all",
+  tab: "overview",
   selectedEps: new Set(["M", "B", "N", "Bn", "WBn", "WN"]),
-  dailyStageLabel: "Entry",
+  dailyStages: new Set(["Entry"]),
+  rankStages: new Set(RANK_STAGES.map(s => s.label)),
   stageFilters: {},
   charts: {},
   lastAgg: null,
@@ -70,7 +90,20 @@ const state = {
 };
 
 // =============================================================================
-// LOGIN GATE
+// THEME
+// =============================================================================
+function currentTheme() { return document.documentElement.getAttribute("data-theme") || "light"; }
+function setTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  try { localStorage.setItem("au_theme", t); } catch {}
+  const icon = document.querySelector("#theme-toggle .theme-icon");
+  if (icon) icon.textContent = t === "light" ? "🌙" : "☀️";
+  if (state.lastSnaps && state.lastSnaps.length) rerenderAll();
+}
+function toggleTheme() { setTheme(currentTheme() === "light" ? "dark" : "light"); }
+
+// =============================================================================
+// LOGIN
 // =============================================================================
 async function sha256(s) {
   const buf = new TextEncoder().encode(s);
@@ -109,34 +142,19 @@ document.getElementById("gate-form").addEventListener("submit", async (e) => {
     err.textContent = "Wrong username or password.";
   }
 });
-document.addEventListener("DOMContentLoaded", () => {
-  const btn = document.getElementById("logout-btn");
-  if (btn) btn.addEventListener("click", () => {
+
+window.addEventListener("DOMContentLoaded", () => {
+  const logout = document.getElementById("logout-btn");
+  if (logout) logout.addEventListener("click", () => {
     try { sessionStorage.removeItem("au_auth"); sessionStorage.removeItem("au_user"); } catch {}
     showGate();
   });
-  // Theme toggle — persists in localStorage, flips data-theme on <html>
   const themeBtn = document.getElementById("theme-toggle");
-  const themeIcon = themeBtn ? themeBtn.querySelector(".theme-icon") : null;
-  function applyTheme(t) {
-    document.documentElement.setAttribute("data-theme", t);
-    if (themeIcon) themeIcon.textContent = t === "light" ? "🌙" : "☀️";
-    // Redraw charts so their grid/text colors match the new theme
-    if (state.lastSnaps && state.lastSnaps.length) {
-      const agg = aggregateSnaps(state.lastSnaps);
-      renderRank(agg); renderSplit(agg); renderDaily(state.lastDates, state.lastSnaps);
-      renderCategories(agg); renderEntryFunnels(agg);
-    }
-  }
-  const saved = (() => { try { return localStorage.getItem("au_theme"); } catch { return null; } })() || "light";
-  applyTheme(saved);
-  if (themeBtn) themeBtn.addEventListener("click", () => {
-    const cur = document.documentElement.getAttribute("data-theme") || "light";
-    const next = cur === "light" ? "dark" : "light";
-    try { localStorage.setItem("au_theme", next); } catch {}
-    applyTheme(next);
-  });
+  if (themeBtn) themeBtn.addEventListener("click", toggleTheme);
+  const icon = themeBtn ? themeBtn.querySelector(".theme-icon") : null;
+  if (icon) icon.textContent = currentTheme() === "light" ? "🌙" : "☀️";
 }, { once: true });
+
 try {
   if (sessionStorage.getItem("au_auth") === "1") {
     const saved = sessionStorage.getItem("au_user");
@@ -166,17 +184,11 @@ async function loadDate(date) {
   state.cache.set(date, d);
   return d;
 }
-function fmtYMD(d) {
-  const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, "0"), day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
-function parseYMD(s) {
-  const [y, m, d] = s.split("-").map(Number);
-  return new Date(y, m - 1, d);
-}
+function fmtYMD(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+function parseYMD(s) { const [y,m,d]=s.split("-").map(Number); return new Date(y,m-1,d); }
 function datesInRange(from, to) {
-  const out = []; const end = parseYMD(to); let d = parseYMD(from);
-  while (d <= end) { out.push(fmtYMD(d)); d.setDate(d.getDate() + 1); }
+  const out=[], end=parseYMD(to); let d=parseYMD(from);
+  while (d<=end) { out.push(fmtYMD(d)); d.setDate(d.getDate()+1); }
   return out;
 }
 async function loadRange(from, to) {
@@ -198,12 +210,9 @@ function emptyAgg() {
     raw_total: 0,
   };
 }
-
 function aggregateSnaps(snaps) {
   const agg = emptyAgg();
-
   for (const s of snaps) {
-    // -------- Yukti --------
     if (s.yukti) {
       const y = s.yukti;
       for (const a of (y.astrologers || [])) {
@@ -224,82 +233,74 @@ function aggregateSnaps(snaps) {
         if (y.avg_duration.app)     agg.dur.app.push([y.avg_duration.app, n]);
         if (y.avg_duration.overall) agg.dur.overall.push([y.avg_duration.overall, n]);
       }
-      // Categories
-      for (const c of (y.categories || [])) {
-        agg.categories[c.name] = (agg.categories[c.name] || 0) + (c.count || 0);
-      }
-      // Repeat rate (weighted by raw_count per platform where available)
+      for (const c of (y.categories || [])) agg.categories[c.name] = (agg.categories[c.name] || 0) + (c.count || 0);
       const st = y.stats || {};
-      if (st.repeat_percentage_overall != null) {
-        agg.repeat.overall.push([Number(st.repeat_percentage_overall) || 0, n]);
-      } else if (st.repeat_percentage != null) {
-        // legacy snapshot shape
-        agg.repeat.overall.push([Number(st.repeat_percentage) || 0, n]);
-      }
-      if (st.repeat_percentage_app != null) {
-        agg.repeat.app.push([Number(st.repeat_percentage_app) || 0, y.raw_count_app || 0]);
-      }
-      if (st.repeat_percentage_web != null) {
-        agg.repeat.web.push([Number(st.repeat_percentage_web) || 0, y.raw_count_web || 0]);
-      }
+      if (st.repeat_percentage_overall != null) agg.repeat.overall.push([Number(st.repeat_percentage_overall)||0, n]);
+      else if (st.repeat_percentage != null)    agg.repeat.overall.push([Number(st.repeat_percentage)||0, n]);
+      if (st.repeat_percentage_app != null) agg.repeat.app.push([Number(st.repeat_percentage_app)||0, y.raw_count_app||0]);
+      if (st.repeat_percentage_web != null) agg.repeat.web.push([Number(st.repeat_percentage_web)||0, y.raw_count_web||0]);
       agg.raw_total += n;
     }
-
-    // -------- Pinot --------
     if (s.pinot) {
       for (const [k, v] of Object.entries(s.pinot)) {
         if (!v || typeof v !== "object" || Array.isArray(v)) continue;
         if (!agg.pinot[k]) agg.pinot[k] = {};
-        for (const [m, val] of Object.entries(v)) {
-          agg.pinot[k][m] = (agg.pinot[k][m] || 0) + (Number(val) || 0);
-        }
+        for (const [m, val] of Object.entries(v)) agg.pinot[k][m] = (agg.pinot[k][m]||0) + (Number(val)||0);
       }
-      // Installs: shape = { installs, install_users }
       if (s.pinot.installs) {
         agg.installs      += Number(s.pinot.installs.installs || 0);
         agg.install_users += Number(s.pinot.installs.install_users || 0);
       }
     }
   }
-
   const weighted = (arr) => {
-    const totalN = arr.reduce((a, [, n]) => a + n, 0);
-    if (totalN === 0) return 0;
-    return Math.round(arr.reduce((a, [v, n]) => a + v * n, 0) / totalN * 10) / 10;
+    const tn = arr.reduce((a,[,n])=>a+n,0);
+    if (tn===0) return 0;
+    return Math.round(arr.reduce((a,[v,n])=>a+v*n,0)/tn*10)/10;
   };
-  agg.duration = {
-    web: weighted(agg.dur.web),
-    app: weighted(agg.dur.app),
-    overall: weighted(agg.dur.overall),
-  };
-  agg.repeat_rate = {
-    overall: weighted(agg.repeat.overall),
-    app: weighted(agg.repeat.app),
-    web: weighted(agg.repeat.web),
-  };
-  agg.astrologers = Object.values(agg.astrologers).sort((a, b) =>
-    a.name.localeCompare(b.name) || a.platform.localeCompare(b.platform)
-  );
+  agg.duration   = { web: weighted(agg.dur.web), app: weighted(agg.dur.app), overall: weighted(agg.dur.overall) };
+  agg.repeat_rate= { overall: weighted(agg.repeat.overall), app: weighted(agg.repeat.app), web: weighted(agg.repeat.web) };
+  agg.astrologers = Object.values(agg.astrologers).sort((a,b) => a.name.localeCompare(b.name) || a.platform.localeCompare(b.platform));
   return agg;
 }
 
 // =============================================================================
 // FORMATTING
 // =============================================================================
-function fmt(n) {
-  if (n == null || isNaN(n)) return "—";
-  return Number(n).toLocaleString("en-IN");
+function fmt(n) { if (n==null||isNaN(n)) return "—"; return Number(n).toLocaleString("en-IN"); }
+function fmtDuration(sec) {
+  if (!sec || sec===0) return "—";
+  const m=Math.floor(sec/60), s=Math.round(sec%60);
+  return m===0 ? `${s}<small>s</small>` : `${m}<small>m ${s}s</small>`;
 }
-function fmtDuration(seconds) {
-  if (!seconds || seconds === 0) return "—";
-  const m = Math.floor(seconds / 60);
-  const s = Math.round(seconds % 60);
-  if (m === 0) return `${s}<small>s</small>`;
-  return `${m}<small>m ${s}s</small>`;
+function fmtPct(n) { if (n==null||isNaN(n)) return "—"; return `${Number(n).toFixed(1)}%`; }
+function escapeHtml(s) { return String(s??"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim() || "#999"; }
+function tooltipCfg() {
+  return {
+    backgroundColor: "#1A1815", titleColor: "#F4EBE0", bodyColor: "#F4EBE0",
+    titleFont: { family: "Inter", size: 13, weight: "600" },
+    bodyFont: { family: "JetBrains Mono", size: 12 },
+    padding: 12, borderColor: "rgba(244,235,224,0.15)", borderWidth: 1,
+  };
 }
-function fmtPct(n) { if (n == null || isNaN(n)) return "—"; return `${Number(n).toFixed(1)}%`; }
-function escapeHtml(s) {
-  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function destroyChart(key) { if (state.charts[key]) { state.charts[key].destroy(); delete state.charts[key]; } }
+
+// =============================================================================
+// EP HELPERS
+// =============================================================================
+function epsForChannel() {
+  return Object.keys(ENTRY_POINTS).filter(ep => {
+    if (state.channel === "all") return true;
+    return ENTRY_POINTS[ep].channel === state.channel;
+  });
+}
+function sumKeys(block, keys, entryKey) {
+  if (!block || !keys) return 0;
+  if (!Array.isArray(keys)) keys = [keys];
+  let n = 0;
+  for (const k of keys) { if (!k) continue; const col = k.replace("{entry}", entryKey); n += Number(block[col]||0); }
+  return n;
 }
 
 // =============================================================================
@@ -308,85 +309,44 @@ function escapeHtml(s) {
 function renderKPIs(agg, dates) {
   const n = dates.length || 1;
   const ch = state.channel;
-
-  const calls = ch === "app" ? agg.totals.app_calls
-              : ch === "web" ? agg.totals.web_calls
-              : agg.totals.app_calls + agg.totals.web_calls;
-  const chats = ch === "app" ? agg.totals.app_chats
-              : ch === "web" ? agg.totals.web_chats
-              : agg.totals.app_chats + agg.totals.web_chats;
-  const dur   = ch === "app" ? agg.duration.app
-              : ch === "web" ? agg.duration.web
-              : agg.duration.overall;
-  const repeat = ch === "app" ? agg.repeat_rate.app
-               : ch === "web" ? agg.repeat_rate.web
-               : agg.repeat_rate.overall;
-
-  const callsPerDay = Math.round(calls / n);
-  const chatsPerDay = Math.round(chats / n);
-  const durPerDay = dur; // duration is already an average, not a sum
-
+  const calls = ch==="app" ? agg.totals.app_calls : ch==="web" ? agg.totals.web_calls : agg.totals.app_calls + agg.totals.web_calls;
+  const chats = ch==="app" ? agg.totals.app_chats : ch==="web" ? agg.totals.web_chats : agg.totals.app_chats + agg.totals.web_chats;
+  const dur   = ch==="app" ? agg.duration.app : ch==="web" ? agg.duration.web : agg.duration.overall;
+  const repeat= ch==="app" ? agg.repeat_rate.app : ch==="web" ? agg.repeat_rate.web : agg.repeat_rate.overall;
   const installsNum = agg.installs || 0;
-  const installsPerDay = Math.round(installsNum / n);
 
   const tiles = [
-    { label: "Total Calls",       value: fmt(calls),         sub: `${fmt(callsPerDay)} / day` },
-    { label: "Total Chats",       value: fmt(chats),         sub: `${fmt(chatsPerDay)} / day` },
-    { label: "Avg Call Duration", value: fmtDuration(dur),   sub: `${n} day${n>1?"s":""}` },
-    { label: "Avg Call / Day",    value: fmtDuration(durPerDay), sub: "per completed call" },
-    { label: "App Installs",      value: fmt(installsNum),   sub: `${fmt(installsPerDay)} / day` },
-    { label: "Repeat Rate",       value: fmtPct(repeat),     sub: "returning users" },
+    { label: "Total Calls",       value: fmt(calls),       sub: `${fmt(Math.round(calls/n))} / day` },
+    { label: "Total Chats",       value: fmt(chats),       sub: `${fmt(Math.round(chats/n))} / day` },
+    { label: "Avg Call Duration", value: fmtDuration(dur), sub: `${n} day${n>1?"s":""}` },
+    { label: "App Installs",      value: fmt(installsNum), sub: `${fmt(Math.round(installsNum/n))} / day (overall)` },
+    { label: "Repeat Rate",       value: fmtPct(repeat),   sub: "returning users" },
+    { label: "Date range",        value: n+'d',            sub: `${dates[0]||""} → ${dates[dates.length-1]||""}` },
   ];
-
-  const g = document.getElementById("kpi-grid");
-  g.innerHTML = tiles.map(t => `
-    <div class="kpi-tile">
-      <span class="kpi-label">${t.label}</span>
-      <span class="kpi-value">${t.value}</span>
-      <span class="kpi-sub">${t.sub}</span>
-    </div>
-  `).join("");
+  document.getElementById("kpi-grid").innerHTML = tiles.map(t =>
+    `<div class="kpi-tile"><span class="kpi-label">${t.label}</span><span class="kpi-value">${t.value}</span><span class="kpi-sub">${t.sub}</span></div>`
+  ).join("");
 }
 
 // =============================================================================
-// ASTROLOGER TABLE
+// ASTRO TABLE
 // =============================================================================
 function renderAstro(agg) {
   const tbody = document.getElementById("astro-tbody");
   const tfoot = document.getElementById("astro-tfoot");
-
-  const rows = agg.astrologers.filter(a => {
-    if (state.channel === "app") return a.platform === "app";
-    if (state.channel === "web") return a.platform === "web";
-    return true;
-  });
-
-  if (!rows.length) {
-    tbody.innerHTML = `<tr><td colspan="5" class="empty-msg">No Yukti rows for this channel &amp; range.</td></tr>`;
-    tfoot.innerHTML = "";
-    return;
-  }
-  tbody.innerHTML = rows.map(a => `
-    <tr>
-      <td>${escapeHtml(a.name)}</td>
-      <td><span class="platform-badge ${a.platform}">${a.platform}</span></td>
-      <td class="num">${fmt(a.chats)}</td>
-      <td class="num">${fmt(a.calls)}</td>
-      <td class="num">${fmt((a.chats||0)+(a.calls||0))}</td>
-    </tr>
-  `).join("");
-
-  const totals = rows.reduce((acc, a) => {
-    acc[a.platform] = acc[a.platform] || { chats: 0, calls: 0 };
-    acc[a.platform].chats += a.chats; acc[a.platform].calls += a.calls;
-    acc.all.chats += a.chats; acc.all.calls += a.calls;
+  const rows = agg.astrologers.filter(a => state.channel==="app" ? a.platform==="app" : state.channel==="web" ? a.platform==="web" : true);
+  if (!rows.length) { tbody.innerHTML=`<tr><td colspan="5" class="empty-msg">No Yukti rows.</td></tr>`; tfoot.innerHTML=""; return; }
+  tbody.innerHTML = rows.map(a => `<tr><td>${escapeHtml(a.name)}</td><td><span class="platform-badge ${a.platform}">${a.platform}</span></td><td class="num">${fmt(a.chats)}</td><td class="num">${fmt(a.calls)}</td><td class="num">${fmt((a.chats||0)+(a.calls||0))}</td></tr>`).join("");
+  const T = rows.reduce((acc,a) => {
+    acc[a.platform]=acc[a.platform]||{chats:0,calls:0};
+    acc[a.platform].chats+=a.chats; acc[a.platform].calls+=a.calls;
+    acc.all.chats+=a.chats; acc.all.calls+=a.calls;
     return acc;
-  }, { all: { chats: 0, calls: 0 } });
-
+  }, {all:{chats:0,calls:0}});
   const foot = [];
-  if (totals.app) foot.push(`<tr><td><strong>Total App</strong></td><td><span class="platform-badge app">app</span></td><td class="num">${fmt(totals.app.chats)}</td><td class="num">${fmt(totals.app.calls)}</td><td class="num">${fmt(totals.app.chats+totals.app.calls)}</td></tr>`);
-  if (totals.web) foot.push(`<tr><td><strong>Total Web</strong></td><td><span class="platform-badge web">web</span></td><td class="num">${fmt(totals.web.chats)}</td><td class="num">${fmt(totals.web.calls)}</td><td class="num">${fmt(totals.web.chats+totals.web.calls)}</td></tr>`);
-  foot.push(`<tr><td><strong>Grand Total</strong></td><td>—</td><td class="num"><strong>${fmt(totals.all.chats)}</strong></td><td class="num"><strong>${fmt(totals.all.calls)}</strong></td><td class="num"><strong>${fmt(totals.all.chats+totals.all.calls)}</strong></td></tr>`);
+  if (T.app) foot.push(`<tr><td><strong>Total App</strong></td><td><span class="platform-badge app">app</span></td><td class="num">${fmt(T.app.chats)}</td><td class="num">${fmt(T.app.calls)}</td><td class="num">${fmt(T.app.chats+T.app.calls)}</td></tr>`);
+  if (T.web) foot.push(`<tr><td><strong>Total Web</strong></td><td><span class="platform-badge web">web</span></td><td class="num">${fmt(T.web.chats)}</td><td class="num">${fmt(T.web.calls)}</td><td class="num">${fmt(T.web.chats+T.web.calls)}</td></tr>`);
+  foot.push(`<tr><td><strong>Grand Total</strong></td><td>—</td><td class="num"><strong>${fmt(T.all.chats)}</strong></td><td class="num"><strong>${fmt(T.all.calls)}</strong></td><td class="num"><strong>${fmt(T.all.chats+T.all.calls)}</strong></td></tr>`);
   tfoot.innerHTML = foot.join("");
 }
 
@@ -400,29 +360,7 @@ function renderDuration(agg) {
 }
 
 // =============================================================================
-// HELPER: sum a list of stage keys for an EP cohort block
-// =============================================================================
-function sumKeys(block, keys, entryKey) {
-  if (!block) return 0;
-  if (!Array.isArray(keys)) keys = [keys];
-  let n = 0;
-  for (const k of keys) {
-    const col = k.replace("{entry}", entryKey);
-    n += Number(block[col] || 0);
-  }
-  return n;
-}
-
-// Return EPs filtered by current channel selection
-function epsForChannel() {
-  return Object.keys(ENTRY_POINTS).filter(ep => {
-    if (state.channel === "all") return true;
-    return ENTRY_POINTS[ep].channel === state.channel;
-  });
-}
-
-// =============================================================================
-// ENTRY-POINT RANKING (combined LI + NLI per EP, each stage)
+// RANKING — all 10 stages toggle
 // =============================================================================
 function computeEpStageMatrix(agg) {
   const eps = epsForChannel();
@@ -432,59 +370,54 @@ function computeEpStageMatrix(agg) {
     const nli = agg.pinot[`ep_${ep}_nli`] || {};
     const stages = {};
     for (const s of RANK_STAGES) {
-      const liVal  = sumKeys(li,  s.keys.li,  entryKey);
-      const nliVal = sumKeys(nli, s.keys.nli, entryKey);
-      stages[s.label] = liVal + nliVal;
+      stages[s.label] = sumKeys(li, s.keys.li, entryKey) + sumKeys(nli, s.keys.nli, entryKey);
     }
     return { ep, title: ENTRY_POINTS[ep].title, channel: ENTRY_POINTS[ep].channel, stages };
   });
-  // Sort descending by Entry
-  rows.sort((a, b) => (b.stages.Entry || 0) - (a.stages.Entry || 0));
+  rows.sort((a,b) => (b.stages.Entry||0) - (a.stages.Entry||0));
   return rows;
 }
-
+function renderRankStageChooser() {
+  const c = document.getElementById("rank-stage-chooser");
+  if (!c) return;
+  c.innerHTML = RANK_STAGES.map(s =>
+    `<button class="stage-chip ${state.rankStages.has(s.label) ? "on" : ""}" data-stage="${escapeHtml(s.label)}">${escapeHtml(s.label)}</button>`
+  ).join("");
+  c.querySelectorAll(".stage-chip").forEach(b => b.addEventListener("click", () => {
+    const l = b.dataset.stage;
+    if (state.rankStages.has(l)) state.rankStages.delete(l); else state.rankStages.add(l);
+    renderRankStageChooser();
+    if (state.lastAgg) renderRank(state.lastAgg);
+  }));
+}
 function renderRank(agg) {
   const rows = computeEpStageMatrix(agg);
-
-  // Table
+  const visibleStages = RANK_STAGES.filter(s => state.rankStages.has(s.label));
+  const thead = document.getElementById("rank-thead-row");
+  thead.innerHTML = `<th>Entry Point</th>${visibleStages.map(s=>`<th class="num">${escapeHtml(s.label)}</th>`).join("")}<th class="num">E2E %</th>`;
   const tbody = document.getElementById("rank-tbody");
   tbody.innerHTML = rows.map(r => {
-    const e2e = r.stages.Entry > 0 ? (r.stages.Completed / r.stages.Entry * 100).toFixed(1) : "0.0";
-    return `<tr>
-      <td>${escapeHtml(r.title)} <span class="ch-dot ${r.channel}">${r.channel}</span></td>
-      <td class="num">${fmt(r.stages.Entry)}</td>
-      <td class="num">${fmt(r.stages.Listing)}</td>
-      <td class="num">${fmt(r.stages.Click)}</td>
-      <td class="num">${fmt(r.stages.Connected)}</td>
-      <td class="num">${fmt(r.stages.Completed)}</td>
-      <td class="num"><strong>${e2e}%</strong></td>
-    </tr>`;
-  }).join("") || `<tr><td colspan="7" class="empty-msg">No funnel data for this channel.</td></tr>`;
+    const e2eDenom = r.stages.Entry || 0;
+    const completed = (r.stages["Call completed"]||0) + (r.stages["Chat completed"]||0);
+    const e2e = e2eDenom > 0 ? (completed/e2eDenom*100).toFixed(1) : "0.0";
+    return `<tr><td>${escapeHtml(r.title)} <span class="ch-dot ${r.channel}">${r.channel}</span></td>${visibleStages.map(s=>`<td class="num">${fmt(r.stages[s.label]||0)}</td>`).join("")}<td class="num"><strong>${e2e}%</strong></td></tr>`;
+  }).join("") || `<tr><td colspan="${visibleStages.length+2}" class="empty-msg">No data for this channel.</td></tr>`;
 
-  // Grouped-bar chart
   destroyChart("rank");
   const canvas = document.getElementById("chart-rank");
-  if (!canvas || rows.length === 0) return;
+  if (!canvas || rows.length===0 || visibleStages.length===0) return;
   const labels = rows.map(r => r.title);
-  const palette = ["#C8102E", "#0F7B6C", "#B45309", "#6B4EFF", "#1A1815"];
-  const datasets = RANK_STAGES.map((s, i) => ({
-    label: s.label,
-    data: rows.map(r => r.stages[s.label] || 0),
-    backgroundColor: palette[i % palette.length],
-    borderRadius: 4,
+  const datasets = visibleStages.map((s, i) => ({
+    label: s.label, data: rows.map(r => r.stages[s.label]||0),
+    backgroundColor: STAGE_PALETTE[i % STAGE_PALETTE.length], borderRadius: 4,
   }));
   state.charts.rank = new Chart(canvas, {
-    type: "bar",
-    data: { labels, datasets },
-    options: {
-      responsive: true, maintainAspectRatio: false,
-      plugins: {
-        legend: { position: "top", align: "end", labels: { font: { family: "Inter", size: 12 }, usePointStyle: true, boxWidth: 8, padding: 14 } },
-        tooltip: tooltipCfg(),
-      },
+    type: "bar", data: { labels, datasets },
+    options: { responsive:true, maintainAspectRatio:false,
+      plugins: { legend:{ position:"top", align:"end", labels:{ font:{family:"Inter",size:11}, usePointStyle:true, boxWidth:8, padding:10 } }, tooltip: tooltipCfg() },
       scales: {
-        x: { ticks: { font: { family: "Inter", size: 11, weight: "500" }, color: cssVar("--ink"), autoSkip: false, maxRotation: 20 }, grid: { display: false } },
-        y: { beginAtZero: true, ticks: { font: { family: "JetBrains Mono", size: 11 }, color: cssVar("--muted") }, grid: { color: cssVar("--grid") } },
+        x: { ticks:{ font:{family:"Inter",size:11,weight:"500"}, color:cssVar("--ink"), autoSkip:false, maxRotation:20 }, grid:{display:false} },
+        y: { beginAtZero:true, ticks:{ font:{family:"JetBrains Mono",size:11}, color:cssVar("--muted") }, grid:{color:cssVar("--grid")} },
       },
     },
   });
@@ -500,286 +433,194 @@ function renderSplit(agg) {
     const entryKey = ENTRY_KEYS[ep];
     const li  = agg.pinot[`ep_${ep}_li`]  || {};
     const nli = agg.pinot[`ep_${ep}_nli`] || {};
-    const calls = (Number(li.s4_call_connected || 0) + Number(nli.s6_call_connected || 0));
-    const chats = (Number(li.s4_chat_connected || 0) + Number(nli.s6_chat_connected || 0));
-    callsBy.push({ title: ENTRY_POINTS[ep].title, channel: ENTRY_POINTS[ep].channel, val: calls });
-    chatsBy.push({ title: ENTRY_POINTS[ep].title, channel: ENTRY_POINTS[ep].channel, val: chats });
+    const calls = Number(li.s4_call_connected||0) + Number(nli.s6_call_connected||0);
+    const chats = Number(li.s4_chat_connected||0) + Number(nli.s6_chat_connected||0);
+    callsBy.push({ title: ENTRY_POINTS[ep].title, val: calls });
+    chatsBy.push({ title: ENTRY_POINTS[ep].title, val: chats });
   }
-  callsBy.sort((a, b) => b.val - a.val);
-  chatsBy.sort((a, b) => b.val - a.val);
-
+  callsBy.sort((a,b) => b.val - a.val);
+  chatsBy.sort((a,b) => b.val - a.val);
   drawHBar("chart-split-calls", callsBy, "#C8102E", "split-calls");
   drawHBar("chart-split-chats", chatsBy, "#0F7B6C", "split-chats");
 }
-
-function drawHBar(canvasId, items, color, chartKey) {
-  destroyChart(chartKey);
+function drawHBar(canvasId, items, color, key) {
+  destroyChart(key);
   const canvas = document.getElementById(canvasId);
   if (!canvas) return;
-  const labels = items.map(i => i.title);
-  const data   = items.map(i => i.val);
-  state.charts[chartKey] = new Chart(canvas, {
+  state.charts[key] = new Chart(canvas, {
     type: "bar",
-    data: { labels, datasets: [{ label: "Connected", data, backgroundColor: color, borderRadius: 4 }] },
-    options: {
-      indexAxis: "y",
-      responsive: true, maintainAspectRatio: false,
-      plugins: {
-        legend: { display: false },
-        tooltip: tooltipCfg(),
-        datalabels: false,
-      },
+    data: { labels: items.map(i=>i.title), datasets: [{ label: "Connected", data: items.map(i=>i.val), backgroundColor: color, borderRadius: 4 }] },
+    options: { indexAxis:"y", responsive:true, maintainAspectRatio:false,
+      plugins: { legend:{display:false}, tooltip: tooltipCfg() },
       scales: {
-        x: { beginAtZero: true, grid: { color: cssVar("--grid") }, ticks: { font: { family: "JetBrains Mono", size: 11 } } },
-        y: { grid: { display: false }, ticks: { font: { family: "Inter", size: 12, weight: "500" }, color: cssVar("--ink") } },
+        x: { beginAtZero:true, grid:{color:cssVar("--grid")}, ticks:{font:{family:"JetBrains Mono",size:11}, color:cssVar("--muted")} },
+        y: { grid:{display:false}, ticks:{font:{family:"Inter",size:12,weight:"500"}, color:cssVar("--ink")} },
       },
     },
   });
 }
 
 // =============================================================================
-// DAY-WISE FUNNEL SERIES
+// DAY-WISE TRENDS — multi-select stages
 // =============================================================================
-function renderDaily(dates, snaps) {
-  // Stage chooser pills
-  const chooser = document.getElementById("stage-chooser");
-  const stageLabels = ["Entry", "Listing", "Click", "Connected", "Completed"];
-  if (!stageLabels.includes(state.dailyStageLabel)) state.dailyStageLabel = "Entry";
-  chooser.innerHTML = stageLabels.map(l =>
-    `<button class="stage-chip ${l === state.dailyStageLabel ? "on" : ""}" data-stage="${l}">${l}</button>`
+function renderDailyChooser() {
+  const c = document.getElementById("stage-chooser");
+  if (!c) return;
+  c.innerHTML = DAILY_STAGES.map(s =>
+    `<button class="stage-chip ${state.dailyStages.has(s.label) ? "on" : ""} ${s.kind==="combo" ? "combo" : ""}" data-stage="${escapeHtml(s.label)}">${escapeHtml(s.label)}</button>`
   ).join("");
-  chooser.querySelectorAll(".stage-chip").forEach(b => b.addEventListener("click", () => {
-    state.dailyStageLabel = b.dataset.stage;
+  c.querySelectorAll(".stage-chip").forEach(b => b.addEventListener("click", () => {
+    const l = b.dataset.stage;
+    if (state.dailyStages.has(l)) state.dailyStages.delete(l); else state.dailyStages.add(l);
+    renderDailyChooser();
     renderDaily(state.lastDates, state.lastSnaps);
   }));
-
-  // Build series: one dataset per selected EP
+}
+function renderDaily(dates, snaps) {
   const eps = epsForChannel();
-  const palette = ["#C8102E", "#0F7B6C", "#B45309", "#6B4EFF", "#1A1815", "#A555CC"];
-  const stageDef = RANK_STAGES.find(s => s.label === state.dailyStageLabel);
-
-  const datasets = eps.map((ep, i) => {
-    const entryKey = ENTRY_KEYS[ep];
-    const data = snaps.map(s => {
-      const li  = (s.pinot && s.pinot[`ep_${ep}_li`])  || {};
-      const nli = (s.pinot && s.pinot[`ep_${ep}_nli`]) || {};
-      return sumKeys(li, stageDef.keys.li, entryKey) + sumKeys(nli, stageDef.keys.nli, entryKey);
+  const selected = DAILY_STAGES.filter(s => state.dailyStages.has(s.label));
+  const datasets = selected.map((s, i) => {
+    const data = snaps.map(snap => {
+      let total = 0;
+      for (const ep of eps) {
+        const entryKey = ENTRY_KEYS[ep];
+        const li  = (snap.pinot && snap.pinot[`ep_${ep}_li`])  || {};
+        const nli = (snap.pinot && snap.pinot[`ep_${ep}_nli`]) || {};
+        total += sumKeys(li, s.li, entryKey) + sumKeys(nli, s.nli, entryKey);
+      }
+      return total;
     });
     return {
-      label: ENTRY_POINTS[ep].title,
-      data,
-      borderColor: palette[i % palette.length],
-      backgroundColor: palette[i % palette.length] + "22",
+      label: s.label, data,
+      borderColor: STAGE_PALETTE[i % STAGE_PALETTE.length],
+      backgroundColor: STAGE_PALETTE[i % STAGE_PALETTE.length] + "22",
       tension: 0.35, borderWidth: 2, pointRadius: 3, pointHoverRadius: 6,
+      borderDash: s.kind==="combo" ? [] : [],
     };
   });
-
   destroyChart("daily");
   const canvas = document.getElementById("chart-daily");
   if (!canvas) return;
   state.charts.daily = new Chart(canvas, {
     type: "line",
     data: { labels: dates, datasets },
-    options: {
-      responsive: true, maintainAspectRatio: false,
-      interaction: { mode: "index", intersect: false },
-      plugins: {
-        legend: { position: "top", align: "end", labels: { font: { family: "Inter", size: 12 }, usePointStyle: true, boxWidth: 8, padding: 12 } },
-        tooltip: tooltipCfg(),
-      },
+    options: { responsive:true, maintainAspectRatio:false, interaction:{mode:"index",intersect:false},
+      plugins: { legend:{ position:"top", align:"end", labels:{ font:{family:"Inter",size:11}, usePointStyle:true, boxWidth:8, padding:10 } }, tooltip: tooltipCfg() },
       scales: {
-        x: { grid: { display: false }, ticks: { font: { family: "JetBrains Mono", size: 11 }, color: cssVar("--muted"), maxRotation: 35 } },
-        y: { beginAtZero: true, grid: { color: cssVar("--grid") }, ticks: { font: { family: "JetBrains Mono", size: 11 }, color: cssVar("--muted") } },
+        x: { grid:{display:false}, ticks:{ font:{family:"JetBrains Mono",size:11}, color:cssVar("--muted"), maxRotation:35 } },
+        y: { beginAtZero:true, grid:{color:cssVar("--grid")}, ticks:{ font:{family:"JetBrains Mono",size:11}, color:cssVar("--muted") } },
       },
     },
   });
 }
 
 // =============================================================================
-// TOP CATEGORIES
+// CATEGORIES
 // =============================================================================
 function renderCategories(agg) {
-  const entries = Object.entries(agg.categories || {})
-    .filter(([k, _]) => k && k !== "Uncategorized")
-    .sort((a, b) => b[1] - a[1]).slice(0, 10);
-
+  const entries = Object.entries(agg.categories||{}).filter(([k])=>k && k!=="Uncategorized").sort((a,b)=>b[1]-a[1]).slice(0,10);
   const caveat = document.getElementById("cats-caveat");
   if (!entries.length) {
-    caveat.textContent = "No category data yet. Yukti scraper now captures the `category` field per conversation — will fill from the next snapshot onward.";
-    destroyChart("cats");
-    return;
+    caveat.textContent = "No category data in snapshots yet. The Yukti pull now extracts `suggested_categories` — will fill once new snapshots run.";
+    destroyChart("cats"); return;
   }
   caveat.textContent = "";
-
   destroyChart("cats");
   const canvas = document.getElementById("chart-cats");
   if (!canvas) return;
   state.charts.cats = new Chart(canvas, {
     type: "bar",
-    data: {
-      labels: entries.map(([k]) => k),
-      datasets: [{ label: "Conversations", data: entries.map(([, v]) => v), backgroundColor: "#6B4EFF", borderRadius: 4 }],
-    },
-    options: {
-      indexAxis: "y",
-      responsive: true, maintainAspectRatio: false,
-      plugins: { legend: { display: false }, tooltip: tooltipCfg() },
+    data: { labels: entries.map(([k])=>k), datasets:[{ label:"Conversations", data: entries.map(([,v])=>v), backgroundColor:"#6B4EFF", borderRadius:4 }] },
+    options: { indexAxis:"y", responsive:true, maintainAspectRatio:false,
+      plugins: { legend:{display:false}, tooltip: tooltipCfg() },
       scales: {
-        x: { beginAtZero: true, grid: { color: cssVar("--grid") }, ticks: { font: { family: "JetBrains Mono", size: 11 } } },
-        y: { grid: { display: false }, ticks: { font: { family: "Inter", size: 12, weight: "500" }, color: cssVar("--ink") } },
+        x: { beginAtZero:true, grid:{color:cssVar("--grid")}, ticks:{font:{family:"JetBrains Mono",size:11}, color:cssVar("--muted")} },
+        y: { grid:{display:false}, ticks:{font:{family:"Inter",size:12,weight:"500"}, color:cssVar("--ink")} },
       },
     },
   });
 }
 
 // =============================================================================
-// FULL ENTRY-POINT FUNNELS (one card per EP)
+// FULL EP FUNNELS (ep-deep tab)
 // =============================================================================
 function renderEntryPointControls() {
-  const cont = document.getElementById("ep-controls");
-  cont.innerHTML = Object.entries(ENTRY_POINTS).map(([ep, meta]) =>
-    `<label class="ep-check">
-      <input type="checkbox" value="${ep}" ${state.selectedEps.has(ep) ? "checked" : ""}>
-      <span>${escapeHtml(meta.title)} <em class="ch-dot ${meta.channel}">${meta.channel}</em></span>
-    </label>`
+  const c = document.getElementById("ep-controls");
+  if (!c) return;
+  c.innerHTML = Object.entries(ENTRY_POINTS).map(([ep, meta]) =>
+    `<label class="ep-check"><input type="checkbox" value="${ep}" ${state.selectedEps.has(ep) ? "checked" : ""}><span>${escapeHtml(meta.title)} <em class="ch-dot ${meta.channel}">${meta.channel}</em></span></label>`
   ).join("");
-  cont.querySelectorAll("input").forEach(cb => {
-    cb.addEventListener("change", () => {
-      if (cb.checked) state.selectedEps.add(cb.value);
-      else state.selectedEps.delete(cb.value);
-      renderEntryFunnels(state.lastAgg);
-    });
-  });
+  c.querySelectorAll("input").forEach(cb => cb.addEventListener("change", () => {
+    if (cb.checked) state.selectedEps.add(cb.value); else state.selectedEps.delete(cb.value);
+    renderEntryFunnels(state.lastAgg);
+  }));
 }
-
 function renderEntryFunnels(agg) {
   state.lastAgg = agg;
   const area = document.getElementById("funnel-area");
-  const visible = Array.from(state.selectedEps).filter(ep => {
-    if (state.channel === "all") return true;
-    return ENTRY_POINTS[ep].channel === state.channel;
-  });
-  if (!visible.length) {
-    area.innerHTML = `<p class="empty-msg">Select at least one entry point for this channel.</p>`;
-    Object.keys(state.charts).filter(k => k.startsWith("ep-")).forEach(destroyChart);
-    return;
+  const visible = Array.from(state.selectedEps).filter(ep => state.channel==="all" ? true : ENTRY_POINTS[ep].channel===state.channel);
+  if (!visible.length) { area.innerHTML = `<p class="empty-msg">Select at least one entry point for this channel.</p>`;
+    Object.keys(state.charts).filter(k=>k.startsWith("ep-")).forEach(destroyChart); return;
   }
-
   area.innerHTML = visible.map(ep => {
     const meta = ENTRY_POINTS[ep];
     const idData = agg.pinot[`ep_${ep}_id`];
     const idStr = idData ? `${fmt(idData.unique_users)} unique entries` : "no identification data";
-    if (!state.stageFilters[ep]) {
-      state.stageFilters[ep] = new Set(ALL_STAGES.map(s => s.label));
-    }
-    const stagePills = ALL_STAGES.map(s => `
-      <label class="stage-pill">
-        <input type="checkbox" value="${s.label}" data-ep="${ep}" ${state.stageFilters[ep].has(s.label) ? "checked" : ""}>
-        <span>${s.label}</span>
-      </label>
-    `).join("");
-
-    return `
-      <div class="ep-card${meta.warn ? " warn" : ""}">
-        <div class="ep-card-header">
-          <h3>${escapeHtml(meta.title)}</h3>
-          <span class="ch-dot ${meta.channel}">${meta.channel}</span>
-        </div>
-        <p class="ep-meta">${idStr} · <code>${escapeHtml(meta.note)}</code></p>
-        ${meta.warn ? `<p class="ep-warning">⚠️ V1_7 flag attributes every event from a variant-user to the banner. Directional, not exact.</p>` : ""}
-        <div class="stage-filter"><span class="stage-filter-label">Show events:</span>${stagePills}</div>
-        <div class="chart-wrap"><canvas id="chart-ep-${ep}"></canvas></div>
-      </div>
-    `;
+    if (!state.stageFilters[ep]) state.stageFilters[ep] = new Set(ALL_STAGES.map(s=>s.label));
+    const pills = ALL_STAGES.map(s =>
+      `<label class="stage-pill"><input type="checkbox" value="${escapeHtml(s.label)}" data-ep="${ep}" ${state.stageFilters[ep].has(s.label)?"checked":""}><span>${escapeHtml(s.label)}</span></label>`
+    ).join("");
+    return `<div class="ep-card${meta.warn?" warn":""}">
+      <div class="ep-card-header"><h3>${escapeHtml(meta.title)}</h3><span class="ch-dot ${meta.channel}">${meta.channel}</span></div>
+      <p class="ep-meta">${idStr} · <code>${escapeHtml(meta.note)}</code></p>
+      ${meta.warn ? `<p class="ep-warning">⚠️ V1_7 flag attributes every event from a variant-user to the banner. Directional, not exact.</p>` : ""}
+      <div class="stage-filter"><span class="stage-filter-label">Show events:</span>${pills}</div>
+      <div class="chart-wrap"><canvas id="chart-ep-${ep}"></canvas></div>
+    </div>`;
   }).join("");
-
   visible.forEach(ep => {
-    document.querySelectorAll(`input[data-ep="${ep}"]`).forEach(cb => {
-      cb.addEventListener("change", (e) => {
-        if (e.target.checked) state.stageFilters[ep].add(e.target.value);
-        else state.stageFilters[ep].delete(e.target.value);
-        drawFunnelChart(ep);
-      });
-    });
+    document.querySelectorAll(`input[data-ep="${ep}"]`).forEach(cb => cb.addEventListener("change", e => {
+      if (e.target.checked) state.stageFilters[ep].add(e.target.value); else state.stageFilters[ep].delete(e.target.value);
+      drawFunnelChart(ep);
+    }));
     drawFunnelChart(ep);
   });
 }
-
 function drawFunnelChart(ep) {
   const key = `ep-${ep}`;
   destroyChart(key);
   const canvas = document.getElementById(`chart-ep-${ep}`);
   if (!canvas || !state.lastAgg) return;
-
   const li  = state.lastAgg.pinot[`ep_${ep}_li`]  || {};
   const nli = state.lastAgg.pinot[`ep_${ep}_nli`] || {};
   const entryKey = ENTRY_KEYS[ep];
   const liEntry  = Number(li[`s1_${entryKey}`] || 0);
   const nliEntry = Number(nli[`s1_${entryKey}`] || 0);
-
-  const visibleStages = ALL_STAGES.filter(s => state.stageFilters[ep].has(s.label));
-  const labels = visibleStages.map(s => s.label);
-  const liData  = visibleStages.map(s => s.liKey  ? (Number(li [s.liKey.replace("{entry}", entryKey)]  || 0)) : null);
-  const nliData = visibleStages.map(s => s.nliKey ? (Number(nli[s.nliKey.replace("{entry}", entryKey)] || 0)) : null);
-
-  if (visibleStages.length === 0) return;
-
+  const vis = ALL_STAGES.filter(s => state.stageFilters[ep].has(s.label));
+  const labels = vis.map(s => s.label);
+  const liData  = vis.map(s => s.liKey  ? Number(li[s.liKey.replace("{entry}", entryKey)]  || 0) : null);
+  const nliData = vis.map(s => s.nliKey ? Number(nli[s.nliKey.replace("{entry}", entryKey)] || 0) : null);
+  if (vis.length===0) return;
   state.charts[key] = new Chart(canvas, {
     type: "line",
-    data: {
-      labels,
-      datasets: [
-        { label: `Logged-in (${fmt(liEntry)} entries)`, data: liData,
-          borderColor: "#C8102E", backgroundColor: "rgba(200,16,46,0.12)",
-          tension: 0.4, fill: true, spanGaps: true, pointRadius: 5, pointHoverRadius: 8, borderWidth: 2.5, pointBackgroundColor: "#C8102E" },
-        { label: `Non-logged-in (${fmt(nliEntry)} entries)`, data: nliData,
-          borderColor: "#0F7B6C", backgroundColor: "rgba(15,123,108,0.12)",
-          tension: 0.4, fill: true, spanGaps: true, pointRadius: 5, pointHoverRadius: 8, borderWidth: 2.5, pointBackgroundColor: "#0F7B6C" },
-      ],
-    },
-    options: {
-      responsive: true, maintainAspectRatio: false,
-      interaction: { mode: "index", intersect: false },
+    data: { labels, datasets: [
+      { label: `Logged-in (${fmt(liEntry)} entries)`, data: liData, borderColor:"#C8102E", backgroundColor:"rgba(200,16,46,0.12)", tension:0.4, fill:true, spanGaps:true, pointRadius:5, pointHoverRadius:8, borderWidth:2.5, pointBackgroundColor:"#C8102E" },
+      { label: `Non-logged-in (${fmt(nliEntry)} entries)`, data: nliData, borderColor:"#0F7B6C", backgroundColor:"rgba(15,123,108,0.12)", tension:0.4, fill:true, spanGaps:true, pointRadius:5, pointHoverRadius:8, borderWidth:2.5, pointBackgroundColor:"#0F7B6C" },
+    ]},
+    options: { responsive:true, maintainAspectRatio:false, interaction:{mode:"index",intersect:false},
       plugins: {
-        legend: { position: "top", align: "end", labels: { font: { family: "Inter", size: 12 }, usePointStyle: true, boxWidth: 8, padding: 14 } },
-        tooltip: {
-          ...tooltipCfg(),
-          callbacks: {
-            label: (ctx) => {
-              const val = ctx.parsed.y;
-              if (val == null) return `${ctx.dataset.label}: —`;
-              const entry = ctx.datasetIndex === 0 ? liEntry : nliEntry;
-              const pct = entry > 0 ? ((val / entry) * 100).toFixed(1) : "0";
-              return `${ctx.dataset.label}: ${fmt(val)} (${pct}% of entry)`;
-            },
-          },
-        },
+        legend: { position:"top", align:"end", labels:{font:{family:"Inter",size:12}, usePointStyle:true, boxWidth:8, padding:14} },
+        tooltip: { ...tooltipCfg(), callbacks: { label: (ctx) => {
+          const v = ctx.parsed.y; if (v==null) return `${ctx.dataset.label}: —`;
+          const ent = ctx.datasetIndex===0 ? liEntry : nliEntry;
+          const pct = ent>0 ? ((v/ent)*100).toFixed(1) : "0";
+          return `${ctx.dataset.label}: ${fmt(v)} (${pct}% of entry)`;
+        }}},
       },
-      scales: {
-        y: { beginAtZero: true, grid: { color: cssVar("--grid") }, ticks: { font: { family: "JetBrains Mono", size: 11 }, color: cssVar("--muted") } },
-        x: { grid: { display: false }, ticks: { font: { family: "Inter", size: 11, weight: "500" }, color: cssVar("--ink"), maxRotation: 35, autoSkip: false } },
-      },
+      scales: { y: { beginAtZero:true, grid:{color:cssVar("--grid")}, ticks:{font:{family:"JetBrains Mono",size:11}, color:cssVar("--muted")} },
+                x: { grid:{display:false}, ticks:{font:{family:"Inter",size:11,weight:"500"}, color:cssVar("--ink"), maxRotation:35, autoSkip:false} } },
     },
   });
-}
-
-// =============================================================================
-// CHART HELPERS
-// =============================================================================
-function cssVar(name) {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#999";
-}
-function tooltipCfg() {
-  return {
-    backgroundColor: "#1A1815",
-    titleColor: "#F4EBE0", bodyColor: "#F4EBE0",
-    titleFont: { family: "Inter", size: 13, weight: "600" },
-    bodyFont: { family: "JetBrains Mono", size: 12 },
-    padding: 12, borderColor: "rgba(244,235,224,0.15)", borderWidth: 1,
-  };
-}
-function destroyChart(key) {
-  if (state.charts[key]) { state.charts[key].destroy(); delete state.charts[key]; }
 }
 
 // =============================================================================
@@ -788,9 +629,37 @@ function destroyChart(key) {
 function renderMeta(from, to, snaps) {
   const el = document.getElementById("data-meta");
   const n = snaps.length;
-  if (n === 0) el.textContent = `No data for ${from} → ${to}`;
-  else el.textContent = `${from} → ${to} · ${n} day${n === 1 ? "" : "s"} loaded · channel: ${state.channel.toUpperCase()}`;
+  if (n===0) el.textContent = `No data for ${from} → ${to}`;
+  else el.textContent = `${from} → ${to} · ${n} day${n===1?"":"s"} · ${state.channel.toUpperCase()}`;
   document.querySelectorAll(".range-tag").forEach(e => e.textContent = `${from} → ${to}`);
+}
+
+// =============================================================================
+// TAB SWITCH
+// =============================================================================
+function switchTab(tab) {
+  state.tab = tab;
+  document.querySelectorAll(".dash-tab").forEach(b => b.classList.toggle("active", b.dataset.tab===tab));
+  document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("hidden", p.dataset.tab!==tab));
+}
+
+// =============================================================================
+// RE-RENDER
+// =============================================================================
+function rerenderAll() {
+  if (!state.lastSnaps.length) return;
+  const agg = aggregateSnaps(state.lastSnaps);
+  renderKPIs(agg, state.lastDates);
+  renderAstro(agg);
+  renderDuration(agg);
+  renderRankStageChooser();
+  renderRank(agg);
+  renderSplit(agg);
+  renderDailyChooser();
+  renderDaily(state.lastDates, state.lastSnaps);
+  renderCategories(agg);
+  renderEntryFunnels(agg);
+  renderMeta(state.lastDates[0]||"", state.lastDates[state.lastDates.length-1]||"", state.lastSnaps);
 }
 
 // =============================================================================
@@ -798,90 +667,57 @@ function renderMeta(from, to, snaps) {
 // =============================================================================
 async function refresh() {
   let from, to;
-  if (state.view === "range") {
-    from = document.getElementById("date-from").value;
-    to   = document.getElementById("date-to").value;
-  } else if (state.view === "day") {
-    from = to = document.getElementById("single-day").value;
-  } else if (state.view === "month") {
+  if (state.view==="range") { from = document.getElementById("date-from").value; to = document.getElementById("date-to").value; }
+  else if (state.view==="day") { from = to = document.getElementById("single-day").value; }
+  else if (state.view==="month") {
     const m = document.getElementById("month-picker").value;
     if (!m) { document.getElementById("data-meta").textContent = "Pick a month."; return; }
     const [y, mo] = m.split("-").map(Number);
-    const first = new Date(y, mo - 1, 1);
-    const last  = new Date(y, mo, 0);
-    from = fmtYMD(first); to = fmtYMD(last);
+    from = fmtYMD(new Date(y, mo-1, 1)); to = fmtYMD(new Date(y, mo, 0));
   }
   if (!from || !to || from > to) { document.getElementById("data-meta").textContent = "Invalid date range"; return; }
-
   try {
     const { dates, snaps } = await loadRange(from, to);
     state.lastDates = dates; state.lastSnaps = snaps;
     renderMeta(from, to, snaps);
-    const agg = aggregateSnaps(snaps);
-
-    renderKPIs(agg, dates);
-    renderAstro(agg);
-    renderDuration(agg);
-    renderRank(agg);
-    renderSplit(agg);
-    renderDaily(dates, snaps);
-    renderCategories(agg);
-    renderEntryFunnels(agg);
-
+    rerenderAll();
     const link = document.getElementById("raw-link");
-    if (dates.length) link.href = `data/${dates[dates.length - 1]}.json`;
+    if (dates.length) link.href = `data/${dates[dates.length-1]}.json`;
   } catch (e) {
     console.error(e);
     document.getElementById("data-meta").textContent = `Load error: ${e.message}`;
   }
 }
 
-// -----------------------------------------------------------------------------
-// INIT
-// -----------------------------------------------------------------------------
 async function bootstrap() {
   try { state.index = await loadIndex(); }
   catch (e) { document.getElementById("data-meta").textContent = `Could not load data index: ${e.message}`; return; }
-
   const latest = state.index.latest;
   if (!latest) { document.getElementById("data-meta").textContent = "No snapshots yet. Run scripts/daily_snapshot.py first."; return; }
 
-  // Default range: last 7 days up to latest
   const end = parseYMD(latest);
-  const start = parseYMD(latest); start.setDate(start.getDate() - 6);
+  const start = parseYMD(latest); start.setDate(start.getDate()-6);
   document.getElementById("date-from").value = fmtYMD(start);
   document.getElementById("date-to").value   = fmtYMD(end);
   document.getElementById("single-day").value = latest;
-  document.getElementById("month-picker").value = latest.slice(0, 7);
+  document.getElementById("month-picker").value = latest.slice(0,7);
 
-  // Buttons
   document.getElementById("apply-btn").addEventListener("click", refresh);
-  document.getElementById("day-apply-btn").addEventListener("click", refresh);
-  document.getElementById("month-apply-btn").addEventListener("click", refresh);
 
-  // View tabs
   document.querySelectorAll(".view-tab").forEach(t => t.addEventListener("click", () => {
     state.view = t.dataset.view;
-    document.querySelectorAll(".view-tab").forEach(x => x.classList.toggle("active", x === t));
+    document.querySelectorAll(".view-tab").forEach(x => x.classList.toggle("active", x===t));
     document.querySelectorAll(".ctrl-group").forEach(g => g.classList.toggle("hidden", g.dataset.for !== state.view));
     refresh();
   }));
 
-  // Channel tabs
   document.querySelectorAll(".ch-tab").forEach(t => t.addEventListener("click", () => {
     state.channel = t.dataset.ch;
-    document.querySelectorAll(".ch-tab").forEach(x => x.classList.toggle("active", x === t));
-    if (state.lastSnaps.length) {
-      const agg = aggregateSnaps(state.lastSnaps);
-      renderKPIs(agg, state.lastDates);
-      renderAstro(agg);
-      renderRank(agg);
-      renderSplit(agg);
-      renderDaily(state.lastDates, state.lastSnaps);
-      renderEntryFunnels(agg);
-      renderMeta(state.lastDates[0] || "", state.lastDates[state.lastDates.length-1] || "", state.lastSnaps);
-    }
+    document.querySelectorAll(".ch-tab").forEach(x => x.classList.toggle("active", x===t));
+    rerenderAll();
   }));
+
+  document.querySelectorAll(".dash-tab").forEach(t => t.addEventListener("click", () => switchTab(t.dataset.tab)));
 
   renderEntryPointControls();
   await refresh();

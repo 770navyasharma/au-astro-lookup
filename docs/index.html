@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -8,6 +8,14 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<script>
+  // Set theme BEFORE anything else to avoid flash
+  (function(){
+    var t = 'light';
+    try { t = localStorage.getItem('au_theme') || 'light'; } catch(e) {}
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
 </head>
 <body>
 
@@ -34,155 +42,151 @@
   <header class="main-header">
     <div class="header-left">
       <h1>AI Astro Lookup</h1>
-      <p class="sub">Funnel, entry-point health, duration, categories &amp; installs · App + Web</p>
+      <p class="sub">Funnel · entry-points · duration · categories · installs · App + Web</p>
     </div>
     <div class="header-right">
-      <div class="user-ctrl">
-        <button type="button" id="theme-toggle" class="theme-toggle" title="Toggle light/dark">
-          <span class="theme-icon">🌙</span>
-        </button>
-        <span class="user-chip" id="user-chip"></span>
-        <button type="button" id="logout-btn" class="logout-btn">Sign out</button>
-      </div>
+      <button type="button" id="theme-toggle" class="theme-toggle" title="Toggle light/dark">
+        <span class="theme-icon">🌙</span>
+      </button>
+      <span class="user-chip" id="user-chip"></span>
+      <button type="button" id="logout-btn" class="logout-btn">Sign out</button>
     </div>
   </header>
 
-  <!-- ============ VIEW MODE + CONTROLS ============ -->
+  <!-- ============ STICKY CONTROLS BAR ============ -->
   <section class="controls-bar">
-    <div class="view-tabs" role="tablist">
-      <button class="view-tab active" data-view="range" role="tab">Range</button>
-      <button class="view-tab" data-view="day" role="tab">Day-wise</button>
-      <button class="view-tab" data-view="month" role="tab">Month</button>
+    <div class="ctrl-cluster">
+      <span class="ctrl-label">View</span>
+      <div class="view-tabs" role="tablist">
+        <button class="view-tab active" data-view="range">Range</button>
+        <button class="view-tab" data-view="day">Day</button>
+        <button class="view-tab" data-view="month">Month</button>
+      </div>
     </div>
 
-    <div class="view-controls">
-      <!-- Range -->
+    <div class="ctrl-cluster">
       <div class="ctrl-group" data-for="range">
         <label>From <input type="date" id="date-from"></label>
         <label>To <input type="date" id="date-to"></label>
-        <button id="apply-btn">Apply</button>
       </div>
-      <!-- Day -->
       <div class="ctrl-group hidden" data-for="day">
         <label>Day <input type="date" id="single-day"></label>
-        <button id="day-apply-btn">Apply</button>
       </div>
-      <!-- Month -->
       <div class="ctrl-group hidden" data-for="month">
         <label>Month <input type="month" id="month-picker"></label>
-        <button id="month-apply-btn">Apply</button>
       </div>
     </div>
+
+    <div class="ctrl-cluster">
+      <span class="ctrl-label">Platform</span>
+      <div class="view-tabs">
+        <button class="ch-tab active" data-ch="all">All</button>
+        <button class="ch-tab" data-ch="app">App</button>
+        <button class="ch-tab" data-ch="web">Web</button>
+      </div>
+    </div>
+
+    <button id="apply-btn" class="apply-btn">Apply</button>
 
     <p class="meta" id="data-meta"></p>
   </section>
 
-  <!-- ============ KPI TILES ============ -->
-  <section class="kpi-grid" id="kpi-grid"></section>
+  <!-- ============ DASHBOARD TABS ============ -->
+  <nav class="dash-tabs" role="tablist">
+    <button class="dash-tab active" data-tab="overview">Overview</button>
+    <button class="dash-tab" data-tab="ranking">Funnel Ranking</button>
+    <button class="dash-tab" data-tab="trends">Day-wise Trends</button>
+    <button class="dash-tab" data-tab="ep-deep">Entry Points</button>
+    <button class="dash-tab" data-tab="categories">Categories</button>
+  </nav>
 
-  <!-- ============ CHANNEL TABS (All / App / Web) ============ -->
-  <section class="channel-tabs">
-    <button class="ch-tab active" data-ch="all">All</button>
-    <button class="ch-tab" data-ch="app">App only</button>
-    <button class="ch-tab" data-ch="web">Web only</button>
-  </section>
+  <!-- ============ TAB: OVERVIEW ============ -->
+  <section class="tab-panel active" data-tab="overview">
+    <section class="kpi-grid" id="kpi-grid"></section>
 
-  <!-- ============ Module: Astrologer × Platform ============ -->
-  <section class="module" id="mod-astro">
-    <h2>Astrologer × Platform</h2>
-    <p class="mod-sub">Calls and chats from Yukti · <span class="range-tag" id="range-tag-1"></span></p>
-    <div class="table-wrap">
-      <table id="astro-table">
-        <thead>
-          <tr>
+    <section class="module" id="mod-astro">
+      <h2>Astrologer × Platform</h2>
+      <p class="mod-sub">Calls and chats from Yukti · <span class="range-tag" id="range-tag-1"></span></p>
+      <div class="table-wrap">
+        <table id="astro-table">
+          <thead><tr>
             <th>Astrologer</th><th>Platform</th>
             <th class="num">Chats</th><th class="num">Calls</th><th class="num">Total</th>
-          </tr>
-        </thead>
-        <tbody id="astro-tbody"></tbody>
-        <tfoot id="astro-tfoot"></tfoot>
-      </table>
-    </div>
+          </tr></thead>
+          <tbody id="astro-tbody"></tbody>
+          <tfoot id="astro-tfoot"></tfoot>
+        </table>
+      </div>
+    </section>
+
+    <section class="module" id="mod-dur">
+      <h2>Average Call Duration</h2>
+      <p class="mod-sub">Weighted mean across completed calls · <span class="range-tag" id="range-tag-2"></span></p>
+      <div class="dur-blocks">
+        <div class="dur-block"><span class="dur-label">Web only</span><span class="dur-value" id="dur-web">—</span></div>
+        <div class="dur-block"><span class="dur-label">App only</span><span class="dur-value" id="dur-app">—</span></div>
+        <div class="dur-block primary"><span class="dur-label">Overall</span><span class="dur-value" id="dur-overall">—</span></div>
+      </div>
+    </section>
   </section>
 
-  <!-- ============ Module: Entry-Point Ranking ============ -->
-  <section class="module" id="mod-rank">
-    <h2>Entry-Point Ranking</h2>
-    <p class="mod-sub">Which entry points drive the most funnel traffic, at each stage. Descending by Entry.</p>
-    <div class="rank-wrap">
+  <!-- ============ TAB: RANKING ============ -->
+  <section class="tab-panel hidden" data-tab="ranking">
+    <section class="module" id="mod-rank">
+      <h2>Entry-Point Ranking</h2>
+      <p class="mod-sub">All funnel stages per entry point. Sorted descending by Entry. Toggle stages to focus.</p>
+      <div class="stage-chooser" id="rank-stage-chooser"></div>
       <div class="chart-wrap tall"><canvas id="chart-rank"></canvas></div>
       <div class="rank-table-wrap">
         <table id="rank-table">
-          <thead><tr><th>Entry Point</th><th class="num">Entry</th><th class="num">Listing</th><th class="num">Click</th><th class="num">Connected</th><th class="num">Completed</th><th class="num">End-to-end %</th></tr></thead>
+          <thead><tr id="rank-thead-row"></tr></thead>
           <tbody id="rank-tbody"></tbody>
         </table>
       </div>
-    </div>
+    </section>
   </section>
 
-  <!-- ============ Module: EP Split (Calls vs Chats) ============ -->
-  <section class="module" id="mod-split">
-    <h2>Entry-Point Split · Calls vs Chats</h2>
-    <p class="mod-sub">Which entry points send the most call connects vs chat connects. Sorted descending.</p>
-    <div class="two-col">
-      <div>
-        <h3 class="col-h">Calls Connected</h3>
-        <div class="chart-wrap"><canvas id="chart-split-calls"></canvas></div>
-      </div>
-      <div>
-        <h3 class="col-h">Chats Connected</h3>
-        <div class="chart-wrap"><canvas id="chart-split-chats"></canvas></div>
-      </div>
-    </div>
+  <!-- ============ TAB: TRENDS (Day-wise) ============ -->
+  <section class="tab-panel hidden" data-tab="trends">
+    <section class="module" id="mod-daily">
+      <h2>Day-wise Funnel Trends</h2>
+      <p class="mod-sub">Each stage over the selected range. Pick combined (Click/Connected/Completed) or split (Call/Chat) or both. Multi-select supported.</p>
+      <div class="stage-chooser" id="stage-chooser"></div>
+      <div class="chart-wrap tall"><canvas id="chart-daily"></canvas></div>
+    </section>
   </section>
 
-  <!-- ============ Module: Day-wise Funnel Series ============ -->
-  <section class="module" id="mod-daily">
-    <h2>Day-wise Funnel</h2>
-    <p class="mod-sub">Each stage over the selected range. Spot the day where a step starts leaking.</p>
-    <div class="stage-chooser" id="stage-chooser"></div>
-    <div class="chart-wrap tall"><canvas id="chart-daily"></canvas></div>
+  <!-- ============ TAB: ENTRY POINTS ============ -->
+  <section class="tab-panel hidden" data-tab="ep-deep">
+    <section class="module" id="mod-split">
+      <h2>Entry-Point Split · Calls vs Chats</h2>
+      <p class="mod-sub">Which entry points send the most call connects vs chat connects.</p>
+      <div class="two-col">
+        <div><h3 class="col-h">Calls Connected</h3><div class="chart-wrap"><canvas id="chart-split-calls"></canvas></div></div>
+        <div><h3 class="col-h">Chats Connected</h3><div class="chart-wrap"><canvas id="chart-split-chats"></canvas></div></div>
+      </div>
+    </section>
+
+    <section class="module" id="mod-funnels">
+      <h2>Entry-Point Funnels</h2>
+      <p class="mod-sub">Step-by-step drop-off per entry point. Logged-in and non-logged-in cohorts.</p>
+      <div class="ep-controls" id="ep-controls"></div>
+      <div id="funnel-area"></div>
+    </section>
   </section>
 
-  <!-- ============ Module: Avg Call Duration ============ -->
-  <section class="module" id="mod-dur">
-    <h2>Average Call Duration</h2>
-    <p class="mod-sub">Weighted mean across completed calls · <span class="range-tag" id="range-tag-2"></span></p>
-    <div class="dur-blocks">
-      <div class="dur-block">
-        <span class="dur-label">Web only</span>
-        <span class="dur-value" id="dur-web">—</span>
-      </div>
-      <div class="dur-block">
-        <span class="dur-label">App only</span>
-        <span class="dur-value" id="dur-app">—</span>
-      </div>
-      <div class="dur-block primary">
-        <span class="dur-label">Overall</span>
-        <span class="dur-value" id="dur-overall">—</span>
-      </div>
-    </div>
-  </section>
-
-  <!-- ============ Module: Top Categories ============ -->
-  <section class="module" id="mod-cats">
-    <h2>Top 10 Categories</h2>
-    <p class="mod-sub">What users are talking about with the astrologers · from Yukti conversation tags</p>
-    <div class="chart-wrap"><canvas id="chart-cats"></canvas></div>
-    <p class="caveat" id="cats-caveat"></p>
-  </section>
-
-  <!-- ============ Module: Full Entry-Point Funnels ============ -->
-  <section class="module" id="mod-funnels">
-    <h2>Entry-Point Funnels</h2>
-    <p class="mod-sub">Step-by-step drop-off per entry point. Logged-in and non-logged-in cohorts.</p>
-
-    <div class="ep-controls" id="ep-controls"></div>
-    <div id="funnel-area"></div>
+  <!-- ============ TAB: CATEGORIES ============ -->
+  <section class="tab-panel hidden" data-tab="categories">
+    <section class="module" id="mod-cats">
+      <h2>Top 10 Categories</h2>
+      <p class="mod-sub">LLM-tagged topics from Yukti conversations · <code>suggested_categories</code></p>
+      <div class="chart-wrap"><canvas id="chart-cats"></canvas></div>
+      <p class="caveat" id="cats-caveat"></p>
+    </section>
   </section>
 
   <footer class="main-footer">
-    <p>Daily snapshot at 02:00 IST · Pinot (funnel, installs) + Yukti (conversations, categories, repeat) · <a href="#" id="raw-link">raw JSON</a></p>
+    <p>Daily snapshot at 02:00 IST · Pinot (funnel, installs) + Yukti (conversations, categories, repeat) · <a href="#" id="raw-link">raw JSON</a> · <a href="queries.md">queries reference</a></p>
   </footer>
 </div>
 
