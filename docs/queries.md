@@ -1,18 +1,18 @@
-# AI Astro Lookup — All Pinot Queries (v2.3 final)
+# AI Astro Lookup — All Pinot Queries (v2.4 final)
 
-Sample date: 2026-12-02. Change event_date_ist to any day.
+Sample date: `2026-12-02`. Change `event_date_ist` to any day. For a range use `BETWEEN`.
 
-**Property ID**: 57398d264f1c1b0016ac7a02
-**App platforms**: android, ios
-**Web platforms**: web, mobile_web, tab_web, desktop (confirmed via probe)
-**Multi-Stage Engine**: ON for every _li / _nli query.
-**Completion**: only _END_TIMEUP counts. _END_USER (user hangup) excluded.
+**Property ID**: `57398d264f1c1b0016ac7a02`
+**App platforms**: `android, ios`
+**Web platforms**: `web, mobile_web, tab_web, desktop` (probe-confirmed)
+**Multi-Stage Engine**: ON for every `_li` / `_nli` query.
+**Completion**: only `_END_TIMEUP` counts.
 
 ---
 
 ## Smoke
 
-**Query ID**: `smoke`
+**Query ID**: `smoke`  
 Event volumes + unique users across all tracked events — daily sanity check.
 
 ```sql
@@ -30,7 +30,7 @@ GROUP BY event_type ORDER BY n DESC LIMIT 100
 
 ## App Installs
 
-**Query ID**: `installs`
+**Query ID**: `installs`  
 APP_INSTALL events with utm_campaign=au-ai-astro-talk + utm_source=au_mweb.
 
 ```sql
@@ -47,7 +47,7 @@ LIMIT 10
 
 ## [M] Menu Bar (App) — Identification
 
-**Query ID**: `ep_M_id`
+**Query ID**: `ep_M_id`  
 Entry event count + unique users.
 
 ```sql
@@ -60,7 +60,7 @@ LIMIT 10
 
 ## [M] Menu Bar (App) — Logged-in Funnel *(Multi-Stage Engine ON)*
 
-**Query ID**: `ep_M_li`
+**Query ID**: `ep_M_li`  
 LI cohort step-by-step (completion = END_TIMEUP only).
 
 ```sql
@@ -86,7 +86,7 @@ WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND
 
 ## [M] Menu Bar (App) — Non-logged-in Funnel *(Multi-Stage Engine ON)*
 
-**Query ID**: `ep_M_nli`
+**Query ID**: `ep_M_nli`  
 NLI cohort (includes Login + OTP).
 
 ```sql
@@ -114,7 +114,7 @@ WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND
 
 ## [B] Bottom Navigation (App) — Identification
 
-**Query ID**: `ep_B_id`
+**Query ID**: `ep_B_id`  
 Entry event count + unique users.
 
 ```sql
@@ -127,7 +127,7 @@ LIMIT 10
 
 ## [B] Bottom Navigation (App) — Logged-in Funnel *(Multi-Stage Engine ON)*
 
-**Query ID**: `ep_B_li`
+**Query ID**: `ep_B_li`  
 LI cohort step-by-step (completion = END_TIMEUP only).
 
 ```sql
@@ -153,7 +153,7 @@ WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND
 
 ## [B] Bottom Navigation (App) — Non-logged-in Funnel *(Multi-Stage Engine ON)*
 
-**Query ID**: `ep_B_nli`
+**Query ID**: `ep_B_nli`  
 NLI cohort (includes Login + OTP).
 
 ```sql
@@ -181,7 +181,7 @@ WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND
 
 ## [N] Notification Push (App) — Identification
 
-**Query ID**: `ep_N_id`
+**Query ID**: `ep_N_id`  
 Entry event count + unique users.
 
 ```sql
@@ -194,7 +194,7 @@ LIMIT 10
 
 ## [N] Notification Push (App) — Logged-in Funnel *(Multi-Stage Engine ON)*
 
-**Query ID**: `ep_N_li`
+**Query ID**: `ep_N_li`  
 LI cohort step-by-step (completion = END_TIMEUP only).
 
 ```sql
@@ -220,7 +220,7 @@ WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND
 
 ## [N] Notification Push (App) — Non-logged-in Funnel *(Multi-Stage Engine ON)*
 
-**Query ID**: `ep_N_nli`
+**Query ID**: `ep_N_nli`  
 NLI cohort (includes Login + OTP).
 
 ```sql
@@ -248,7 +248,7 @@ WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND
 
 ## [Bn] Banner Story+Listing (App) — Identification
 
-**Query ID**: `ep_Bn_id`
+**Query ID**: `ep_Bn_id`  
 Entry event count + unique users.
 
 ```sql
@@ -261,7 +261,7 @@ LIMIT 10
 
 ## [Bn] Banner Story+Listing (App) — Logged-in Funnel *(Multi-Stage Engine ON)*
 
-**Query ID**: `ep_Bn_li`
+**Query ID**: `ep_Bn_li`  
 LI cohort step-by-step (completion = END_TIMEUP only).
 
 ```sql
@@ -287,7 +287,7 @@ WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND
 
 ## [Bn] Banner Story+Listing (App) — Non-logged-in Funnel *(Multi-Stage Engine ON)*
 
-**Query ID**: `ep_Bn_nli`
+**Query ID**: `ep_Bn_nli`  
 NLI cohort (includes Login + OTP).
 
 ```sql
@@ -315,7 +315,7 @@ WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND
 
 ## [WBn] Banner (Web) — Identification
 
-**Query ID**: `ep_WBn_id`
+**Query ID**: `ep_WBn_id`  
 Entry event count + unique users.
 
 ```sql
@@ -328,7 +328,7 @@ LIMIT 10
 
 ## [WBn] Banner (Web) — Logged-in Funnel *(Multi-Stage Engine ON)*
 
-**Query ID**: `ep_WBn_li`
+**Query ID**: `ep_WBn_li`  
 LI cohort step-by-step (completion = END_TIMEUP only).
 
 ```sql
@@ -354,7 +354,7 @@ WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND
 
 ## [WBn] Banner (Web) — Non-logged-in Funnel *(Multi-Stage Engine ON)*
 
-**Query ID**: `ep_WBn_nli`
+**Query ID**: `ep_WBn_nli`  
 NLI cohort (includes Login + OTP).
 
 ```sql
@@ -382,7 +382,7 @@ WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND
 
 ## [WN] Notification (Web) — Identification
 
-**Query ID**: `ep_WN_id`
+**Query ID**: `ep_WN_id`  
 Entry event count + unique users.
 
 ```sql
@@ -395,7 +395,7 @@ LIMIT 10
 
 ## [WN] Notification (Web) — Logged-in Funnel *(Multi-Stage Engine ON)*
 
-**Query ID**: `ep_WN_li`
+**Query ID**: `ep_WN_li`  
 LI cohort step-by-step (completion = END_TIMEUP only).
 
 ```sql
@@ -421,7 +421,7 @@ WHERE event_date_ist='2026-12-02' AND property_id='57398d264f1c1b0016ac7a02' AND
 
 ## [WN] Notification (Web) — Non-logged-in Funnel *(Multi-Stage Engine ON)*
 
-**Query ID**: `ep_WN_nli`
+**Query ID**: `ep_WN_nli`  
 NLI cohort (includes Login + OTP).
 
 ```sql
