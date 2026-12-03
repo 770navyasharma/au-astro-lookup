@@ -80,6 +80,7 @@ const state = {
   channel: "all",
   tab: "overview",
   selectedEps: new Set(["M", "B", "N", "Bn", "WBn", "WN"]),
+  selectedAstros: null,   // null = all (lazy init on first render)
   dailyStages: new Set(["Entry"]),
   rankStages: new Set(RANK_STAGES.map(s => s.label)),
   stageFilters: {},
@@ -329,13 +330,58 @@ function renderKPIs(agg, dates) {
 }
 
 // =============================================================================
-// ASTRO TABLE
+// ASTRO TABLE (+ multi-select filter by astrologer name)
 // =============================================================================
+function renderAstroFilter(allNames) {
+  const el = document.getElementById("astro-filter");
+  if (!el) return;
+  // Lazy init: first render, select all
+  if (state.selectedAstros === null) state.selectedAstros = new Set(allNames);
+  // Drop names that no longer exist in the data (so the set stays clean across date ranges)
+  const nameSet = new Set(allNames);
+  for (const n of Array.from(state.selectedAstros)) if (!nameSet.has(n)) state.selectedAstros.delete(n);
+  // Add any brand-new name as selected-by-default
+  for (const n of allNames) if (!state.selectedAstros.has(n) && state.selectedAstros.size === nameSet.size - 1) {
+    // only auto-add new names when the previous state was essentially "all selected"
+    state.selectedAstros.add(n);
+  }
+
+  const allOn = state.selectedAstros.size === allNames.length;
+  el.innerHTML = `
+    <div class="astro-filter-row">
+      <span class="astro-filter-label">Astrologers:</span>
+      <button class="stage-chip ${allOn ? "on" : ""}" data-astro="__all__">All</button>
+      ${allNames.map(n => `<button class="stage-chip ${state.selectedAstros.has(n) ? "on" : ""}" data-astro="${escapeHtml(n)}">${escapeHtml(n)}</button>`).join("")}
+    </div>`;
+  el.querySelectorAll(".stage-chip").forEach(b => b.addEventListener("click", () => {
+    const n = b.dataset.astro;
+    if (n === "__all__") {
+      if (state.selectedAstros.size === allNames.length) state.selectedAstros = new Set();
+      else state.selectedAstros = new Set(allNames);
+    } else {
+      if (state.selectedAstros.has(n)) state.selectedAstros.delete(n);
+      else state.selectedAstros.add(n);
+    }
+    if (state.lastAgg) { renderAstroFilter(allNames); renderAstro(state.lastAgg); }
+  }));
+}
+
 function renderAstro(agg) {
   const tbody = document.getElementById("astro-tbody");
   const tfoot = document.getElementById("astro-tfoot");
-  const rows = agg.astrologers.filter(a => state.channel==="app" ? a.platform==="app" : state.channel==="web" ? a.platform==="web" : true);
-  if (!rows.length) { tbody.innerHTML=`<tr><td colspan="5" class="empty-msg">No Yukti rows.</td></tr>`; tfoot.innerHTML=""; return; }
+
+  // Unique astrologer names (across platforms) for the filter chips
+  const allNames = Array.from(new Set(agg.astrologers.map(a => a.name))).sort((a,b)=>a.localeCompare(b));
+  renderAstroFilter(allNames);
+
+  const rows = agg.astrologers.filter(a => {
+    if (state.channel==="app" && a.platform!=="app") return false;
+    if (state.channel==="web" && a.platform!=="web") return false;
+    if (state.selectedAstros && !state.selectedAstros.has(a.name)) return false;
+    return true;
+  });
+  if (!rows.length) { tbody.innerHTML=`<tr><td colspan="5" class="empty-msg">No astrologers selected (or no data).</td></tr>`; tfoot.innerHTML=""; return; }
+
   tbody.innerHTML = rows.map(a => `<tr><td>${escapeHtml(a.name)}</td><td><span class="platform-badge ${a.platform}">${a.platform}</span></td><td class="num">${fmt(a.chats)}</td><td class="num">${fmt(a.calls)}</td><td class="num">${fmt((a.chats||0)+(a.calls||0))}</td></tr>`).join("");
   const T = rows.reduce((acc,a) => {
     acc[a.platform]=acc[a.platform]||{chats:0,calls:0};
