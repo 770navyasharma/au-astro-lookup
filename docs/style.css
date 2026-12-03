@@ -173,3 +173,13 @@ table tfoot td{padding:12px 16px;background:var(--wash);font-weight:700;border-t
   .view-tabs,.channel-tabs{width:100%;justify-content:space-between}
   .meta{margin-left:0;width:100%}
 }
+
+/* Login gate — username + password layout */
+#gate-user{padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--wash);color:var(--ink);font-family:'Inter',sans-serif;font-size:15px}
+#gate-user:focus{outline:none;border-color:var(--au-red)}
+
+/* Header user chip + logout */
+.user-ctrl{display:flex;align-items:center;gap:10px;margin-bottom:8px;justify-content:flex-end}
+.user-chip{font-size:12px;color:var(--muted);font-family:'JetBrains Mono',monospace;background:var(--wash);border:1px solid var(--line);padding:4px 10px;border-radius:999px}
+.logout-btn{padding:6px 12px;background:transparent;color:var(--au-red);border:1px solid var(--au-red);border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;font-family:'Inter',sans-serif;transition:background .15s,color .15s}
+.logout-btn:hover{background:var(--au-red);color:#fff}
