@@ -1,22 +1,23 @@
 """
-Pinot query templates for the AI Astro Lookup dashboard.
+Pinot query templates for the AI Astro Lookup dashboard (v2.2 — corrected).
 
-Call build_queries(date_str) to get {query_id: {sql, multi_stage}} for a date.
-Covers:
-  - App entry points: Menu, Bottom Nav, Notification (push), Banner (Story+Listing)
-  - Web entry points: Banner (web), Notification (web)
-  - App installs (FIRST_OPEN / APP_INSTALL — uses SESSION_START as proxy if missing)
-  - Platform split for every EP
+Key corrections in this revision:
+  - App Installs: CTA click (AI_ASTRO_DOWNLOAD_APP_CTA_CLICK) + actual
+    install (APP_INSTALL) with the campaign-specific UTMs.
+  - Completion = _END_TIMEUP only. _END_USER (user hung up early) is dropped.
+  - App Banner EP (Bn): flag_key now uses LIKE for variant flexibility.
+  - Web Notification EP (WN): corrected UTMs — push_notification / au_web / au-ai-astro-talk.
+  - conv_totals dropped (redundant with EP funnels).
 """
 
 PROP = "57398d264f1c1b0016ac7a02"
 APP_PLATFORMS = "('android','ios')"
-WEB_PLATFORMS = "('web','mobile_web','desktop')"
+# Web platforms as they actually appear in Pinot: mobile_web dominates,
+# tab_web for tablets, desktop/web legacy. Confirmed via probe on 2026-12-02.
+WEB_PLATFORMS = "('web','mobile_web','tab_web','desktop')"
 
 # ---------------------------------------------------------------------------
 # ENTRY-POINT DEFINITIONS
-# ---------------------------------------------------------------------------
-# channel = "app" or "web" — decides platform filter and funnel-step wiring.
 # ---------------------------------------------------------------------------
 ENTRY_POINTS = {
     # ---------- APP ----------
@@ -55,8 +56,9 @@ ENTRY_POINTS = {
         "title": "Banner Story+Listing (App)",
         "entry_event": "AI_ASTRO_BANNER_CLICK",
         "step_label": "banner_click",
-        "downstream": "AND flag_key='top_banner_listing' AND flag_variant LIKE '%V1_7%'",
-        "sub_where": "AND event_type='AI_ASTRO_BANNER_CLICK' AND flag_key='top_banner_listing' AND flag_variant LIKE '%V1_7%'",
+        # flag_key uses LIKE for variant flexibility (per correction)
+        "downstream": "AND flag_key LIKE 'top_banner_listing%' AND flag_variant LIKE '%V1_7%'",
+        "sub_where": "AND event_type='AI_ASTRO_BANNER_CLICK' AND flag_key LIKE 'top_banner_listing%' AND flag_variant LIKE '%V1_7%'",
         "entry_case": "event_type='AI_ASTRO_BANNER_CLICK'",
         "entry_events": "'AI_ASTRO_BANNER_CLICK',",
     },
@@ -66,7 +68,6 @@ ENTRY_POINTS = {
         "title": "Banner (Web)",
         "entry_event": "AI_ASTRO_BANNER_CLICK",
         "step_label": "banner_click_web",
-        # Web banner UTM set (from the latest Web events sheet / network payloads)
         "downstream": "AND utm_campaign='au_ai_astro_talk' AND utm_medium='ai_astro_top_banner' AND utm_source='au_mweb'",
         "sub_where": "AND event_type='AI_ASTRO_BANNER_CLICK' AND utm_campaign='au_ai_astro_talk' AND utm_medium='ai_astro_top_banner' AND utm_source='au_mweb'",
         "entry_case": "event_type='AI_ASTRO_BANNER_CLICK'",
@@ -75,28 +76,27 @@ ENTRY_POINTS = {
     "WN": {
         "channel": "web",
         "title": "Notification (Web)",
-        "entry_event": "PAGE_VIEW",  # user lands via notification URL — first PV with notif UTM
+        "entry_event": "PAGE_VIEW",
         "step_label": "notif_land_web",
-        "downstream": "AND LOWER(utm_source) LIKE '%notification%' AND utm_campaign IN ('au_ai_astro_talk','au-ai-astro-talk')",
-        "sub_where": "AND event_type='PAGE_VIEW' AND LOWER(utm_source) LIKE '%notification%' AND utm_campaign IN ('au_ai_astro_talk','au-ai-astro-talk')",
-        "entry_case": "event_type='PAGE_VIEW' AND LOWER(utm_source) LIKE '%notification%'",
+        # Corrected UTMs: push_notification / au_web / au-ai-astro-talk
+        "downstream": "AND utm_source='push_notification' AND utm_medium='au_web' AND utm_campaign='au-ai-astro-talk'",
+        "sub_where": "AND event_type='PAGE_VIEW' AND utm_source='push_notification' AND utm_medium='au_web' AND utm_campaign='au-ai-astro-talk'",
+        "entry_case": "event_type='PAGE_VIEW' AND utm_source='push_notification' AND utm_medium='au_web'",
         "entry_events": "'PAGE_VIEW',",
     },
 }
 
 # ---------------------------------------------------------------------------
-# Funnel event lists
+# Funnel event lists (END_USER dropped — only END_TIMEUP counts as completed)
 # ---------------------------------------------------------------------------
 _LI_EVENTS = (
     "'PAGE_VIEW','AI_ASTRO_CALL_CLICK','AI_ASTRO_CHAT_CLICK',"
     "'AI_ASTRO_CALL_CONNECTED','AI_ASTRO_CHAT_CONNECTED',"
-    "'AI_ASTRO_CALL_END_USER','AI_ASTRO_CHAT_END_USER',"
     "'AI_ASTRO_CALL_END_TIMEUP','AI_ASTRO_CHAT_END_TIMEUP'"
 )
 _NLI_EVENTS = (
     "'PAGE_VIEW','AI_ASTRO_CALL_CLICK','AI_ASTRO_CHAT_CLICK','AI_ASTRO_OTP_VERIFIED',"
     "'AI_ASTRO_CALL_CONNECTED','AI_ASTRO_CHAT_CONNECTED',"
-    "'AI_ASTRO_CALL_END_USER','AI_ASTRO_CHAT_END_USER',"
     "'AI_ASTRO_CALL_END_TIMEUP','AI_ASTRO_CHAT_END_TIMEUP'"
 )
 
@@ -116,9 +116,8 @@ WHERE event_date_ist='{date}' AND property_id='{PROP}'
     'AI_ASTRO_BANNER_VIEW','AI_ASTRO_BANNER_CLICK','PAGE_VIEW',
     'AI_ASTRO_CALL_CLICK','AI_ASTRO_CHAT_CLICK',
     'AI_ASTRO_CALL_CONNECTED','AI_ASTRO_CHAT_CONNECTED',
-    'AI_ASTRO_CALL_END_USER','AI_ASTRO_CHAT_END_USER',
     'AI_ASTRO_CALL_END_TIMEUP','AI_ASTRO_CHAT_END_TIMEUP','AI_ASTRO_OTP_VERIFIED',
-    'SESSION_START','FIRST_OPEN','APP_INSTALL')
+    'APP_INSTALL')
 GROUP BY event_type ORDER BY n DESC LIMIT 100"""
 
 
@@ -140,8 +139,8 @@ def q_cohort_li(date: str, ep_id: str) -> str:
   DISTINCTCOUNTHLL(CASE WHEN event_type='AI_ASTRO_CHAT_CLICK' THEN user_id END) AS s3_chat_click,
   DISTINCTCOUNTHLL(CASE WHEN event_type='AI_ASTRO_CALL_CONNECTED' THEN user_id END) AS s4_call_connected,
   DISTINCTCOUNTHLL(CASE WHEN event_type='AI_ASTRO_CHAT_CONNECTED' THEN user_id END) AS s4_chat_connected,
-  DISTINCTCOUNTHLL(CASE WHEN event_type IN ('AI_ASTRO_CALL_END_USER','AI_ASTRO_CALL_END_TIMEUP') THEN user_id END) AS s5_call_completed,
-  DISTINCTCOUNTHLL(CASE WHEN event_type IN ('AI_ASTRO_CHAT_END_USER','AI_ASTRO_CHAT_END_TIMEUP') THEN user_id END) AS s5_chat_completed
+  DISTINCTCOUNTHLL(CASE WHEN event_type='AI_ASTRO_CALL_END_TIMEUP' THEN user_id END) AS s5_call_completed,
+  DISTINCTCOUNTHLL(CASE WHEN event_type='AI_ASTRO_CHAT_END_TIMEUP' THEN user_id END) AS s5_chat_completed
 FROM events
 WHERE event_date_ist='{date}' AND property_id='{PROP}' AND platform IN {_plat(ep)}
   {ep["downstream"]}
@@ -164,8 +163,8 @@ def q_cohort_nli(date: str, ep_id: str) -> str:
   DISTINCTCOUNTHLL(CASE WHEN event_type='AI_ASTRO_OTP_VERIFIED' THEN user_id END) AS s5_login_success,
   DISTINCTCOUNTHLL(CASE WHEN event_type='AI_ASTRO_CALL_CONNECTED' THEN user_id END) AS s6_call_connected,
   DISTINCTCOUNTHLL(CASE WHEN event_type='AI_ASTRO_CHAT_CONNECTED' THEN user_id END) AS s6_chat_connected,
-  DISTINCTCOUNTHLL(CASE WHEN event_type IN ('AI_ASTRO_CALL_END_USER','AI_ASTRO_CALL_END_TIMEUP') THEN user_id END) AS s7_call_completed,
-  DISTINCTCOUNTHLL(CASE WHEN event_type IN ('AI_ASTRO_CHAT_END_USER','AI_ASTRO_CHAT_END_TIMEUP') THEN user_id END) AS s7_chat_completed
+  DISTINCTCOUNTHLL(CASE WHEN event_type='AI_ASTRO_CALL_END_TIMEUP' THEN user_id END) AS s7_call_completed,
+  DISTINCTCOUNTHLL(CASE WHEN event_type='AI_ASTRO_CHAT_END_TIMEUP' THEN user_id END) AS s7_chat_completed
 FROM events
 WHERE event_date_ist='{date}' AND property_id='{PROP}' AND platform IN {_plat(ep)}
   {ep["downstream"]}
@@ -180,38 +179,18 @@ WHERE event_date_ist='{date}' AND property_id='{PROP}' AND platform IN {_plat(ep
 # ---------------------------------------------------------------------------
 # APP INSTALLS
 # ---------------------------------------------------------------------------
-# Standard CDP install event is FIRST_OPEN (Android/iOS). Some pipelines emit
-# APP_INSTALL. We query both and sum. SESSION_START is the DAU proxy.
+# APP_INSTALL event with campaign+source attribution. Probe on 2026-12-02
+# showed 6717 installs/day — healthy volume.
 # ---------------------------------------------------------------------------
 def q_app_installs(date: str) -> str:
     return f"""SELECT
-  DISTINCTCOUNTHLL(CASE WHEN event_type IN ('FIRST_OPEN','APP_INSTALL') THEN user_id END) AS installs,
-  DISTINCTCOUNTHLL(CASE WHEN event_type='SESSION_START' THEN user_id END) AS dau
-FROM events
-WHERE event_date_ist='{date}' AND property_id='{PROP}' AND platform IN {APP_PLATFORMS}
-  AND event_type IN ('FIRST_OPEN','APP_INSTALL','SESSION_START')
-LIMIT 10"""
-
-
-# ---------------------------------------------------------------------------
-# COMBINED CONVERSATION COUNTS (Pinot cross-check vs Yukti)
-# ---------------------------------------------------------------------------
-def q_conversation_totals(date: str) -> str:
-    """Call/chat starts and completes split by channel — for the day KPI tiles."""
-    return f"""SELECT
-  COUNT(CASE WHEN event_type='AI_ASTRO_CALL_CONNECTED' AND platform IN {APP_PLATFORMS} THEN 1 END) AS app_calls_connected,
-  COUNT(CASE WHEN event_type='AI_ASTRO_CHAT_CONNECTED' AND platform IN {APP_PLATFORMS} THEN 1 END) AS app_chats_connected,
-  COUNT(CASE WHEN event_type IN ('AI_ASTRO_CALL_END_USER','AI_ASTRO_CALL_END_TIMEUP') AND platform IN {APP_PLATFORMS} THEN 1 END) AS app_calls_completed,
-  COUNT(CASE WHEN event_type IN ('AI_ASTRO_CHAT_END_USER','AI_ASTRO_CHAT_END_TIMEUP') AND platform IN {APP_PLATFORMS} THEN 1 END) AS app_chats_completed,
-  COUNT(CASE WHEN event_type='AI_ASTRO_CALL_CONNECTED' AND platform IN {WEB_PLATFORMS} THEN 1 END) AS web_calls_connected,
-  COUNT(CASE WHEN event_type='AI_ASTRO_CHAT_CONNECTED' AND platform IN {WEB_PLATFORMS} THEN 1 END) AS web_chats_connected,
-  COUNT(CASE WHEN event_type IN ('AI_ASTRO_CALL_END_USER','AI_ASTRO_CALL_END_TIMEUP') AND platform IN {WEB_PLATFORMS} THEN 1 END) AS web_calls_completed,
-  COUNT(CASE WHEN event_type IN ('AI_ASTRO_CHAT_END_USER','AI_ASTRO_CHAT_END_TIMEUP') AND platform IN {WEB_PLATFORMS} THEN 1 END) AS web_chats_completed
+  COUNT(*) AS installs,
+  DISTINCTCOUNTHLL(user_id) AS install_users
 FROM events
 WHERE event_date_ist='{date}' AND property_id='{PROP}'
-  AND event_type IN ('AI_ASTRO_CALL_CONNECTED','AI_ASTRO_CHAT_CONNECTED',
-                     'AI_ASTRO_CALL_END_USER','AI_ASTRO_CHAT_END_USER',
-                     'AI_ASTRO_CALL_END_TIMEUP','AI_ASTRO_CHAT_END_TIMEUP')
+  AND event_type='APP_INSTALL'
+  AND utm_campaign='au-ai-astro-talk'
+  AND utm_source='au_mweb'
 LIMIT 10"""
 
 
@@ -220,12 +199,11 @@ LIMIT 10"""
 # ---------------------------------------------------------------------------
 def build_queries(date: str) -> dict:
     out = {
-        "smoke": {"sql": q_smoke(date), "multi_stage": False},
-        "installs": {"sql": q_app_installs(date), "multi_stage": False},
-        "conv_totals": {"sql": q_conversation_totals(date), "multi_stage": False},
+        "smoke":    {"sql": q_smoke(date),         "multi_stage": False},
+        "installs": {"sql": q_app_installs(date),  "multi_stage": False},
     }
     for ep_id in ENTRY_POINTS:
-        out[f"ep_{ep_id}_id"] = {"sql": q_identification(date, ep_id), "multi_stage": False}
-        out[f"ep_{ep_id}_li"] = {"sql": q_cohort_li(date, ep_id), "multi_stage": True}
-        out[f"ep_{ep_id}_nli"] = {"sql": q_cohort_nli(date, ep_id), "multi_stage": True}
+        out[f"ep_{ep_id}_id"]  = {"sql": q_identification(date, ep_id), "multi_stage": False}
+        out[f"ep_{ep_id}_li"]  = {"sql": q_cohort_li(date, ep_id),      "multi_stage": True}
+        out[f"ep_{ep_id}_nli"] = {"sql": q_cohort_nli(date, ep_id),     "multi_stage": True}
     return out

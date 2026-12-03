@@ -11,6 +11,7 @@
   }
 }
 :root[data-theme="dark"]{ --ink:#F4EBE0; --paper:#241F1C; --wash:#1A1815; --line:#3A332E; --muted:#9A918A; --grid:rgba(90,82,76,0.4); }
+:root[data-theme="light"]{ --ink:#1A1815; --paper:#fff; --wash:#FAF6F4; --line:#E7E0DC; --muted:#7A736E; --grid:rgba(231,224,220,0.6); }
 
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;background:var(--wash);color:var(--ink);font-family:'Inter',-apple-system,sans-serif;line-height:1.55}
@@ -38,6 +39,9 @@ html,body{margin:0;padding:0;background:var(--wash);color:var(--ink);font-family
 .user-chip{font-size:12px;color:var(--muted);font-family:'JetBrains Mono',monospace;background:var(--wash);border:1px solid var(--line);padding:4px 10px;border-radius:999px}
 .logout-btn{padding:6px 12px;background:transparent;color:var(--au-red);border:1px solid var(--au-red);border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;transition:background .15s,color .15s}
 .logout-btn:hover{background:var(--au-red);color:#fff}
+.theme-toggle{width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;background:var(--wash);border:1px solid var(--line);border-radius:999px;cursor:pointer;transition:all .2s;padding:0}
+.theme-toggle:hover{border-color:var(--au-red);transform:rotate(15deg)}
+.theme-icon{font-size:16px;line-height:1}
 
 /* ============ CONTROLS BAR ============ */
 .controls-bar{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:22px;padding:16px 20px;background:var(--paper);border:1px solid var(--line);border-radius:12px}
@@ -173,13 +177,3 @@ table tfoot td{padding:12px 16px;background:var(--wash);font-weight:700;border-t
   .view-tabs,.channel-tabs{width:100%;justify-content:space-between}
   .meta{margin-left:0;width:100%}
 }
-
-/* Login gate — username + password layout */
-#gate-user{padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--wash);color:var(--ink);font-family:'Inter',sans-serif;font-size:15px}
-#gate-user:focus{outline:none;border-color:var(--au-red)}
-
-/* Header user chip + logout */
-.user-ctrl{display:flex;align-items:center;gap:10px;margin-bottom:8px;justify-content:flex-end}
-.user-chip{font-size:12px;color:var(--muted);font-family:'JetBrains Mono',monospace;background:var(--wash);border:1px solid var(--line);padding:4px 10px;border-radius:999px}
-.logout-btn{padding:6px 12px;background:transparent;color:var(--au-red);border:1px solid var(--au-red);border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;font-family:'Inter',sans-serif;transition:background .15s,color .15s}
-.logout-btn:hover{background:var(--au-red);color:#fff}

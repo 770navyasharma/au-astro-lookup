@@ -115,6 +115,27 @@ document.addEventListener("DOMContentLoaded", () => {
     try { sessionStorage.removeItem("au_auth"); sessionStorage.removeItem("au_user"); } catch {}
     showGate();
   });
+  // Theme toggle — persists in localStorage, flips data-theme on <html>
+  const themeBtn = document.getElementById("theme-toggle");
+  const themeIcon = themeBtn ? themeBtn.querySelector(".theme-icon") : null;
+  function applyTheme(t) {
+    document.documentElement.setAttribute("data-theme", t);
+    if (themeIcon) themeIcon.textContent = t === "light" ? "🌙" : "☀️";
+    // Redraw charts so their grid/text colors match the new theme
+    if (state.lastSnaps && state.lastSnaps.length) {
+      const agg = aggregateSnaps(state.lastSnaps);
+      renderRank(agg); renderSplit(agg); renderDaily(state.lastDates, state.lastSnaps);
+      renderCategories(agg); renderEntryFunnels(agg);
+    }
+  }
+  const saved = (() => { try { return localStorage.getItem("au_theme"); } catch { return null; } })() || "light";
+  applyTheme(saved);
+  if (themeBtn) themeBtn.addEventListener("click", () => {
+    const cur = document.documentElement.getAttribute("data-theme") || "light";
+    const next = cur === "light" ? "dark" : "light";
+    try { localStorage.setItem("au_theme", next); } catch {}
+    applyTheme(next);
+  });
 }, { once: true });
 try {
   if (sessionStorage.getItem("au_auth") === "1") {
@@ -172,8 +193,8 @@ function emptyAgg() {
   return {
     astrologers: {}, dur: { web: [], app: [], overall: [] }, pinot: {}, categories: {},
     totals: { app_calls: 0, app_chats: 0, web_calls: 0, web_chats: 0 },
-    installs: 0, dau: 0,
-    repeat: { overall: [], app: [], web: [] },   // weighted
+    installs: 0, install_users: 0,
+    repeat: { overall: [], app: [], web: [] },
     raw_total: 0,
   };
 }
@@ -233,10 +254,10 @@ function aggregateSnaps(snaps) {
           agg.pinot[k][m] = (agg.pinot[k][m] || 0) + (Number(val) || 0);
         }
       }
-      // Installs
+      // Installs: shape = { installs, install_users }
       if (s.pinot.installs) {
-        agg.installs += Number(s.pinot.installs.installs || 0);
-        agg.dau += Number(s.pinot.installs.dau || 0);
+        agg.installs      += Number(s.pinot.installs.installs || 0);
+        agg.install_users += Number(s.pinot.installs.install_users || 0);
       }
     }
   }
@@ -305,13 +326,16 @@ function renderKPIs(agg, dates) {
   const chatsPerDay = Math.round(chats / n);
   const durPerDay = dur; // duration is already an average, not a sum
 
+  const installsNum = agg.installs || 0;
+  const installsPerDay = Math.round(installsNum / n);
+
   const tiles = [
-    { label: "Total Calls",       value: fmt(calls),       sub: `${fmt(callsPerDay)} / day` },
-    { label: "Total Chats",       value: fmt(chats),       sub: `${fmt(chatsPerDay)} / day` },
-    { label: "Avg Call Duration", value: fmtDuration(dur), sub: `${n} day${n>1?"s":""}` },
+    { label: "Total Calls",       value: fmt(calls),         sub: `${fmt(callsPerDay)} / day` },
+    { label: "Total Chats",       value: fmt(chats),         sub: `${fmt(chatsPerDay)} / day` },
+    { label: "Avg Call Duration", value: fmtDuration(dur),   sub: `${n} day${n>1?"s":""}` },
     { label: "Avg Call / Day",    value: fmtDuration(durPerDay), sub: "per completed call" },
-    { label: "App Installs",      value: fmt(agg.installs),sub: `${fmt(Math.round(agg.installs/n))} / day` },
-    { label: "Repeat Rate",       value: fmtPct(repeat),   sub: "returning users" },
+    { label: "App Installs",      value: fmt(installsNum),   sub: `${fmt(installsPerDay)} / day` },
+    { label: "Repeat Rate",       value: fmtPct(repeat),     sub: "returning users" },
   ];
 
   const g = document.getElementById("kpi-grid");
