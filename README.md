@@ -1,159 +1,89 @@
-# AU Astro Lookup Dashboard
+# AI Astro Lookup Dashboard — v2
 
-Private dashboard for AI Astro Talk that shows:
+Daily snapshot dashboard for the AI Astro Talk product at Amar Ujala.
+Pulls funnel metrics from Pinot and conversation data from Yukti, writes a JSON
+snapshot per day, and serves a static dashboard from GitHub Pages / Netlify.
 
-1. **Astrologer × Platform** — chats and calls per astrologer per platform (from Yukti)
-2. **Average Call Duration** — web / app / overall (from Yukti)
-3. **Entry-Point Funnel** — per entry point, logged-in and non-logged-in cohorts (from Pinot CDP)
+## What's new in v2
 
-Data is pulled daily by a GitHub Actions workflow. The dashboard is a static HTML page served from GitHub Pages, gated by a client-side password.
+- **Views**: Range · Day-wise · Month tabs
+- **Channel tabs**: All · App only · Web only
+- **KPI tiles**: Total calls, Total chats, Avg call duration, Avg call/day, App installs, Repeat rate
+- **Entry-point ranking**: Grouped-bar chart + end-to-end % table, sorted by Entry desc
+- **Entry-point split (Calls vs Chats)**: Horizontal bars, sorted desc — see which EPs skew to calls vs chats
+- **Day-wise funnel**: Each stage over the selected range so you can spot the day a step started leaking
+- **Top 10 categories**: From Yukti conversation `category` field
+- **Web entry points**: Banner (web) and Notification (web) added alongside existing app EPs
+- **App installs**: From Pinot `FIRST_OPEN` / `APP_INSTALL` events
 
----
+## Entry points
 
-## One-time setup
+| Key | Channel | Title | Identifier |
+|-----|---------|-------|------------|
+| M   | app     | Menu Bar              | `utm_medium=menu_screen_item` |
+| B   | app     | Bottom Navigation     | `utm_medium=bottom_bar` |
+| N   | app     | Notification (Push)   | `utm_medium=au_app` + `utm_source LIKE %notification%` |
+| Bn  | app     | Banner (Story+Listing)| `flag_key=top_banner_listing`, `V1_7` |
+| WBn | web     | Banner (Web)          | `utmCampaign=au_ai_astro_talk` · `utmMedium=ai_astro_top_banner` · `utmSource=au_mweb` |
+| WN  | web     | Notification (Web)    | `utm_source LIKE %notification%` + `utm_campaign IN (au_ai_astro_talk, au-ai-astro-talk)` |
 
-### 1. Create the GitHub repo
+## Funnel stages (shared across EPs)
 
-```bash
-cd /path/to/this/folder
-git init
-git add .
-git commit -m "init: au astro lookup dashboard"
-gh repo create 770navyasharma/au-astro-lookup --private --source=. --push
-```
+Entry → Listing view → Call click / Chat click → (Login screen → Login success OTP, NLI only) → Call / Chat connected → Call / Chat completed.
 
-(Or create via the GitHub UI and push manually.)
+Completion counts both `_END_USER` and `_END_TIMEUP` events.
 
-### 2. Set GitHub Secrets
-
-Settings → Secrets and variables → Actions → New repository secret. Add:
-
-| Name | Value |
-|---|---|
-| `PINOT_URL` | `http://PINOT_HOST:9000/sql` |
-| `PINOT_USER` | `analyst` |
-| `PINOT_PASSWORD` | *(your Pinot password)* |
-| `YUKTI_BASE_URL` | `https://yukti-ui.amarujala.com` |
-| `YUKTI_USERNAME` | *(your Yukti login)* |
-| `YUKTI_PASSWORD` | *(your Yukti password)* |
-
-### 3. Enable GitHub Pages
-
-Settings → Pages → Source: `Deploy from a branch` → Branch: `main`, Folder: `/docs` → Save.
-
-Your dashboard lives at `https://770navyasharma.github.io/au-astro-lookup/`.
-
-### 4. Set the dashboard password
-
-Open `docs/gen-pw-hash.html` in your browser, type your password, copy the generated SHA-256 hash, and paste it into `docs/app.js` at the top:
-
-```js
-const PW_HASH = "paste-your-hash-here";
-```
-
-Commit and push.
-
-### 5. Verify Yukti scraper (needed once)
-
-The Yukti login endpoint, conversations endpoint, and field names are **marked `TODO verify` in `scripts/pull_yukti.py`**. These need confirming from one live probe:
-
-1. Open `https://yukti-ui.amarujala.com/dashboard/conversations` in Chrome and log in.
-2. Open DevTools → Console, paste the contents of `yukti_probe.js` from the main project, press Enter.
-3. Apply a 1-day date filter, scroll the list, click Export (cancel the download).
-4. Run `yuktiProbe()` in the console. It downloads a JSON of all API calls.
-5. Open that JSON and update the four constants in `scripts/pull_yukti.py`:
-   - `LOGIN_PATH` — the POST login endpoint (something like `/api/auth/login`)
-   - `CONVERSATIONS_PATH` — the GET endpoint for the conversations list
-   - `PLATFORM_FIELD`, `ASTROLOGER_FIELD`, `DURATION_FIELD`, `TYPE_FIELD` — the exact field names in one conversation object
-
-Push the updated file. Yukti data will start appearing from the next daily run.
-
-Until this is done, the Pinot side (Module 3 funnel) works fully; Modules 1 and 2 will show "No Yukti data loaded."
-
-### 6. Backfill historical data
-
-Go to Actions → Daily Snapshot → Run workflow. Enter a backfill range like `2026-10-01` → `2026-11-18`. This runs one snapshot per day in the range (~45 queries per day).
-
-For a more compact local backfill:
+## Run
 
 ```bash
-export PINOT_PASSWORD='...'
-export YUKTI_USERNAME='...'
-export YUKTI_PASSWORD='...'
-python scripts/daily_snapshot.py --range 2026-11-01 2026-11-17
+pip install -r requirements.txt
+
+# Yesterday's snapshot
+python scripts/daily_snapshot.py
+
+# Specific date
+python scripts/daily_snapshot.py --date 2026-11-30
+
+# Backfill range
+python scripts/daily_snapshot.py --range 2026-11-01 2026-11-30
 ```
 
-Then `git add data/ && git commit -m "data: backfill" && git push`.
+`daily_snapshot.py` writes `docs/data/YYYY-MM-DD.json` and updates `docs/data/index.json`.
+The frontend (`docs/`) fetches those JSONs directly.
 
-### 7. Verify the daily schedule
+## Data shape per snapshot
 
-The workflow runs at **02:00 IST** every day (20:30 UTC previous day). Check Actions tab a few mornings to confirm commits are landing.
-
----
-
-## Project layout
-
-```
-.
-├── .github/workflows/
-│   └── daily-snapshot.yml           # runs daily, commits data/
-├── scripts/
-│   ├── pinot_client.py              # Pinot REST wrapper w/ auth + retry
-│   ├── pinot_queries.py             # all 14 queries as templates
-│   ├── pull_yukti.py                # Yukti scraper (TODO markers)
-│   └── daily_snapshot.py            # entrypoint — runs everything, writes JSON
-├── data/
-│   ├── index.json                   # list of available dates
-│   └── YYYY-MM-DD.json              # one per day
-├── docs/                             # GitHub Pages root
-│   ├── index.html
-│   ├── style.css
-│   ├── app.js
-│   └── gen-pw-hash.html             # local-only password hash tool
-├── requirements.txt
-└── README.md
+```jsonc
+{
+  "date": "YYYY-MM-DD",
+  "pinot": {
+    "smoke": [...],
+    "installs": { "installs": 123, "dau": 45678 },
+    "conv_totals": { "app_calls_connected": ..., "web_chats_connected": ..., ... },
+    "ep_M_id":  { "entries": ..., "unique_users": ... },
+    "ep_M_li":  { "s1_menu_click": ..., "s2_listing_view": ..., ... },
+    "ep_M_nli": { "s1_menu_click": ..., "s4_login_screen_view": ..., ... },
+    "ep_WBn_id": { ... }, "ep_WBn_li": { ... }, "ep_WBn_nli": { ... },
+    "ep_WN_id":  { ... }, "ep_WN_li":  { ... }, "ep_WN_nli":  { ... }
+  },
+  "yukti": {
+    "stats": { "repeat_percentage_overall": 78.9, "repeat_percentage_app": 80.1, "repeat_percentage_web": 0 },
+    "astrologers": [ { "name": "...", "platform": "app|web", "calls": ..., "chats": ... } ],
+    "avg_duration": { "web": ..., "app": ..., "overall": ... },
+    "totals": { "web_calls": ..., "app_calls": ..., "web_chats": ..., "app_chats": ..., "overall_calls": ..., "overall_chats": ... },
+    "categories": [ { "name": "Career", "count": 42 }, ... ]
+  }
+}
 ```
 
----
+## Login
 
-## How the aggregation works
+The gate is client-side (SHA-256). Add or edit users in `docs/app.js` `USERS` array.
+Generate hashes with `docs/gen-pw-hash.html` opened locally.
 
-Each `data/YYYY-MM-DD.json` holds results for one IST day. The dashboard loads daily JSONs for the selected range and sums metric values across days.
+## Known caveats
 
-**Caveat**: Pinot's `DISTINCTCOUNTHLL` is a per-day unique count. Summing across days double-counts users who returned on multiple days. This is fine for trend / funnel-shape analysis; for truly unique user counts over long ranges, add a dedicated multi-day query in a future phase.
-
----
-
-## Updating queries
-
-All 14 queries live in `scripts/pinot_queries.py` as templates. To add a new entry point (e.g. a web entry):
-
-1. Add a new entry to the `ENTRY_POINTS` dict with its entry event + downstream filter.
-2. The `q_identification`, `q_cohort_li`, `q_cohort_nli` helpers pick it up automatically.
-3. Register a new checkbox in `docs/index.html` and an entry in `ENTRY_POINTS` in `app.js`.
-4. Push.
-
----
-
-## Troubleshooting
-
-**Workflow fails with "PINOT_PASSWORD env var is not set"**
-Secrets are set at the repo level but missing in the workflow env. Open `.github/workflows/daily-snapshot.yml` and confirm all `secrets.X` references match the secret names.
-
-**Dashboard says "Could not load data/index.json"**
-Either Pages isn't serving yet, or no snapshot has run. Verify `/data/` exists in the branch Pages is deploying from.
-
-**Dashboard login fails**
-Open DevTools, re-check `PW_HASH` matches what `gen-pw-hash.html` produced for your password. Hash must be 64 hex chars.
-
-**Yukti rows empty but Pinot works**
-Yukti scraper's `TODO verify` constants need updating (see step 5 above).
-
-**Pinot query timeout**
-Edit `pinot_client.py` and raise `timeout_ms`, or narrow the date in the query. Multi-stage engine (used by cohort queries) is heavier than single-stage.
-
----
-
-## Contact
-
-Owned by Navya. Pinot cluster is shared — don't run heavy ad-hoc queries without checking `references/pinot-best-practices.md` in the main project.
+- **Banner (Story+Listing) over-counts.** The `V1_7` flag attributes every event from a variant-user to the banner, so numbers are directional. Dashboard shows a warning.
+- **Pinot DISTINCTCOUNTHLL across days is approximate.** Daily uniques summed across a range over-count a user who returned on multiple days.
+- **Category data lands from the next snapshot onward.** The scraper now captures Yukti's `category` field; the dashboard shows a note until data arrives.
+- **Repeat-rate uses weighted means** across days, weighted by raw conversation count per day. If web has no conversations on a day the web rate is skipped.
