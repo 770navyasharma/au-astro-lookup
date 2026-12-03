@@ -1,57 +1,62 @@
 {
   "date": "2026-11-07",
-  "generated_at": "2026-11-30T05:10:17.385462+00:00",
+  "generated_at": "2026-12-03T08:05:26.499249+00:00",
   "pinot": {
     "smoke": [
       {
         "event_type": "PAGE_VIEW",
-        "n": 2888524,
-        "uniq_users": 174987
+        "n": 4748787,
+        "uniq_users": 1200387
       },
       {
         "event_type": "BOTTOM_NAVIGATION",
-        "n": 115161,
+        "n": 115327,
         "uniq_users": 69771
       },
       {
+        "event_type": "AI_ASTRO_BANNER_VIEW",
+        "n": 84898,
+        "uniq_users": 34074
+      },
+      {
+        "event_type": "APP_INSTALL",
+        "n": 6076,
+        "uniq_users": 6628
+      },
+      {
         "event_type": "MENU_OPTION_CLICK",
-        "n": 3149,
+        "n": 3152,
         "uniq_users": 2125
       },
       {
         "event_type": "AI_ASTRO_BANNER_CLICK",
-        "n": 284,
-        "uniq_users": 153
+        "n": 1241,
+        "uniq_users": 863
       },
       {
         "event_type": "AI_ASTRO_CALL_CLICK",
-        "n": 242,
-        "uniq_users": 200
+        "n": 284,
+        "uniq_users": 256
       },
       {
         "event_type": "AI_ASTRO_CALL_CONNECTED",
-        "n": 162,
-        "uniq_users": 116
-      },
-      {
-        "event_type": "AI_ASTRO_CALL_END_USER",
-        "n": 105,
-        "uniq_users": 76
+        "n": 174,
+        "uniq_users": 127
       },
       {
         "event_type": "AI_ASTRO_CALL_END_TIMEUP",
-        "n": 51,
-        "uniq_users": 43
+        "n": 58,
+        "uniq_users": 51
+      },
+      {
+        "event_type": "AI_ASTRO_OTP_VERIFIED",
+        "n": 39,
+        "uniq_users": 36
       },
       {
         "event_type": "AI_ASTRO_DEEPLINK_OPEN",
         "n": 21,
         "uniq_users": 17
-      },
-      {
-        "event_type": "AI_ASTRO_OTP_VERIFIED",
-        "n": 17,
-        "uniq_users": 18
       },
       {
         "event_type": "AI_ASTRO_CHAT_CLICK",
@@ -64,16 +69,15 @@
         "uniq_users": 4
       },
       {
-        "event_type": "AI_ASTRO_CHAT_END_USER",
-        "n": 2,
-        "uniq_users": 2
-      },
-      {
         "event_type": "AI_ASTRO_CHAT_END_TIMEUP",
         "n": 2,
         "uniq_users": 2
       }
     ],
+    "installs": {
+      "installs": 4,
+      "install_users": 4
+    },
     "ep_M_id": {
       "entries": 227,
       "unique_users": 105
@@ -85,7 +89,7 @@
       "s3_chat_click": 2,
       "s4_call_connected": 19,
       "s4_chat_connected": 2,
-      "s5_call_completed": 19,
+      "s5_call_completed": 7,
       "s5_chat_completed": 2
     },
     "ep_M_nli": {
@@ -153,22 +157,22 @@
       "s7_chat_completed": 0
     },
     "ep_Bn_id": {
-      "entries": 93,
-      "unique_users": 25
+      "entries": 96,
+      "unique_users": 29
     },
     "ep_Bn_li": {
-      "s1_banner_click": 18,
-      "s2_listing_view": 18,
+      "s1_banner_click": 19,
+      "s2_listing_view": 19,
       "s3_call_click": 9,
       "s3_chat_click": 1,
       "s4_call_connected": 9,
       "s4_chat_connected": 1,
-      "s5_call_completed": 9,
+      "s5_call_completed": 6,
       "s5_chat_completed": 1
     },
     "ep_Bn_nli": {
-      "s1_banner_click": 9,
-      "s2_listing_view": 8,
+      "s1_banner_click": 11,
+      "s2_listing_view": 10,
       "s3_call_click": 3,
       "s3_chat_click": 1,
       "s4_login_screen_view": 3,
@@ -177,74 +181,259 @@
       "s6_chat_connected": 1,
       "s7_call_completed": 1,
       "s7_chat_completed": 1
+    },
+    "ep_WBn_id": {
+      "entries": 0,
+      "unique_users": 0
+    },
+    "ep_WBn_li": {
+      "s1_banner_click_web": 0,
+      "s2_listing_view": 0,
+      "s3_call_click": 0,
+      "s3_chat_click": 0,
+      "s4_call_connected": 0,
+      "s4_chat_connected": 0,
+      "s5_call_completed": 0,
+      "s5_chat_completed": 0
+    },
+    "ep_WBn_nli": {
+      "s1_banner_click_web": 0,
+      "s2_listing_view": 0,
+      "s3_call_click": 0,
+      "s3_chat_click": 0,
+      "s4_login_screen_view": 0,
+      "s5_login_success": 0,
+      "s6_call_connected": 0,
+      "s6_chat_connected": 0,
+      "s7_call_completed": 0,
+      "s7_chat_completed": 0
+    },
+    "ep_WN_id": {
+      "entries": 0,
+      "unique_users": 0
+    },
+    "ep_WN_li": {
+      "s1_notif_land_web": 0,
+      "s2_listing_view": 0,
+      "s3_call_click": 0,
+      "s3_chat_click": 0,
+      "s4_call_connected": 0,
+      "s4_chat_connected": 0,
+      "s5_call_completed": 0,
+      "s5_chat_completed": 0
+    },
+    "ep_WN_nli": {
+      "s1_notif_land_web": 0,
+      "s2_listing_view": 0,
+      "s3_call_click": 0,
+      "s3_chat_click": 0,
+      "s4_login_screen_view": 0,
+      "s5_login_success": 0,
+      "s6_call_connected": 0,
+      "s6_chat_connected": 0,
+      "s7_call_completed": 0,
+      "s7_chat_completed": 0
     }
   },
   "pinot_errors": {},
   "yukti": {
     "stats": {
-      "total_users": 122,
-      "total_conversations": 182,
-      "total_agents": 4,
-      "today_count": 0,
-      "repeat_consultations": 142,
-      "repeat_today": 0,
-      "repeat_percentage": 78
+      "app": {
+        "total_users": 122,
+        "total_conversations": 182,
+        "total_agents": 4,
+        "today_count": 0,
+        "repeat_consultations": 142,
+        "repeat_today": 0,
+        "repeat_percentage": 78
+      },
+      "web": {
+        "total_users": 145,
+        "total_conversations": 215,
+        "total_agents": 4,
+        "today_count": 0,
+        "repeat_consultations": 160,
+        "repeat_today": 0,
+        "repeat_percentage": 74.4
+      },
+      "repeat_percentage_overall": 76.1,
+      "repeat_percentage_app": 78.0,
+      "repeat_percentage_web": 74.4,
+      "total_users_app": 122,
+      "total_users_web": 145
     },
     "astrologers": [
       {
         "name": "Dr. Priya Verma",
         "platform": "app",
-        "property": "Amar Ujala",
-        "calls": 58,
-        "chats": 1,
+        "calls": 116,
+        "chats": 2,
         "avg_call_duration": 103.8,
         "avg_chat_duration": 3956.0,
-        "total": 59
+        "total": 118
+      },
+      {
+        "name": "Dr. Priya Verma",
+        "platform": "web",
+        "calls": 8,
+        "chats": 7,
+        "avg_call_duration": 104.8,
+        "avg_chat_duration": 1152.4,
+        "total": 15
       },
       {
         "name": "Maha Guru",
         "platform": "app",
-        "property": "Amar Ujala",
-        "calls": 34,
+        "calls": 68,
         "chats": 0,
         "avg_call_duration": 122.9,
         "avg_chat_duration": 0,
-        "total": 34
+        "total": 68
+      },
+      {
+        "name": "Maha Guru",
+        "platform": "web",
+        "calls": 7,
+        "chats": 8,
+        "avg_call_duration": 85.9,
+        "avg_chat_duration": 158.8,
+        "total": 15
       },
       {
         "name": "Saumya Nautiyal",
         "platform": "app",
-        "property": "Amar Ujala",
-        "calls": 53,
-        "chats": 1,
+        "calls": 106,
+        "chats": 2,
         "avg_call_duration": 87.2,
         "avg_chat_duration": 3902.0,
-        "total": 54
+        "total": 108
+      },
+      {
+        "name": "Saumya Nautiyal",
+        "platform": "web",
+        "calls": 0,
+        "chats": 1,
+        "avg_call_duration": 0,
+        "avg_chat_duration": 180.0,
+        "total": 1
       },
       {
         "name": "अजय त्रिपाठी",
         "platform": "app",
-        "property": "Amar Ujala",
-        "calls": 34,
-        "chats": 1,
+        "calls": 68,
+        "chats": 2,
         "avg_call_duration": 76.2,
         "avg_chat_duration": 3988.0,
-        "total": 35
+        "total": 70
+      },
+      {
+        "name": "अजय त्रिपाठी",
+        "platform": "web",
+        "calls": 1,
+        "chats": 1,
+        "avg_call_duration": 0.0,
+        "avg_chat_duration": 180.0,
+        "total": 2
       }
     ],
     "avg_duration": {
-      "web": 0,
+      "web": 90.0,
       "app": 97.3,
-      "overall": 97.3
+      "overall": 97.0
     },
     "totals": {
-      "web_calls": 0,
-      "app_calls": 179,
-      "web_chats": 0,
-      "app_chats": 3
+      "web_calls": 16,
+      "app_calls": 358,
+      "web_chats": 17,
+      "app_chats": 6,
+      "overall_calls": 374,
+      "overall_chats": 23
     },
-    "raw_count": 182,
-    "pages_fetched": 2
+    "categories": [
+      {
+        "name": "Legal Matters",
+        "count": 34
+      },
+      {
+        "name": "Legal & Disputes",
+        "count": 6
+      },
+      {
+        "name": "Mental Health Crisis",
+        "count": 4
+      },
+      {
+        "name": "Technical Support",
+        "count": 2
+      },
+      {
+        "name": "Legal & Litigation",
+        "count": 2
+      },
+      {
+        "name": "Legal & Dispute Resolution",
+        "count": 2
+      },
+      {
+        "name": "Environment & Sustainability",
+        "count": 2
+      },
+      {
+        "name": "Legal & Divorce",
+        "count": 2
+      },
+      {
+        "name": "Sports & Competitions",
+        "count": 2
+      },
+      {
+        "name": "Legal & Criminal Matters",
+        "count": 2
+      },
+      {
+        "name": "Legal & Court Cases",
+        "count": 2
+      },
+      {
+        "name": "Addictions & Behavioral Health",
+        "count": 2
+      },
+      {
+        "name": "Agriculture",
+        "count": 2
+      },
+      {
+        "name": "Politics & Elections",
+        "count": 2
+      },
+      {
+        "name": "Technical Support & Programming",
+        "count": 2
+      },
+      {
+        "name": "Mental Health & Wellbeing",
+        "count": 2
+      },
+      {
+        "name": "Vastu & Home Harmonics",
+        "count": 2
+      },
+      {
+        "name": "Lost & Found Items",
+        "count": 2
+      },
+      {
+        "name": "Mental Health & Counseling Support",
+        "count": 2
+      },
+      {
+        "name": "Legal & Administrative",
+        "count": 2
+      }
+    ],
+    "raw_count": 397,
+    "raw_count_app": 182,
+    "raw_count_web": 215
   },
   "yukti_error": null
 }
