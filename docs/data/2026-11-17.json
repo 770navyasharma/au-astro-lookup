@@ -1,6 +1,6 @@
 {
   "date": "2026-11-17",
-  "generated_at": "2026-11-24T15:41:23.518044+00:00",
+  "generated_at": "2026-11-30T05:12:45.369934+00:00",
   "pinot": {
     "smoke": [
       {
@@ -182,13 +182,13 @@
   "pinot_errors": {},
   "yukti": {
     "stats": {
-      "total_users": 426,
-      "total_conversations": 692,
+      "total_users": 427,
+      "total_conversations": 693,
       "total_agents": 4,
       "today_count": 0,
-      "repeat_consultations": 514,
+      "repeat_consultations": 522,
       "repeat_today": 0,
-      "repeat_percentage": 74.3
+      "repeat_percentage": 75.3
     },
     "astrologers": [
       {
@@ -196,10 +196,10 @@
         "platform": "app",
         "property": "Amar Ujala",
         "calls": 49,
-        "chats": 43,
+        "chats": 44,
         "avg_call_duration": 148.0,
-        "avg_chat_duration": 2606.2,
-        "total": 92
+        "avg_chat_duration": 2547.0,
+        "total": 93
       },
       {
         "name": "Maha Guru",
@@ -241,9 +241,9 @@
       "web_calls": 0,
       "app_calls": 509,
       "web_chats": 0,
-      "app_chats": 183
+      "app_chats": 184
     },
-    "raw_count": 692,
+    "raw_count": 693,
     "pages_fetched": 7
   },
   "yukti_error": null

@@ -1,0 +1,45 @@
+name: Deploy Pages (on push)
+
+# Runs on every push to master that touches docs/ or this workflow itself.
+# Deploys the docs/ folder to GitHub Pages without re-running the data pull.
+# The Daily Snapshot workflow still handles the scheduled data refresh.
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "docs/**"
+      - ".github/workflows/deploy-pages.yml"
+  workflow_dispatch:   # also allow manual trigger
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Share concurrency group with Daily Snapshot so deploys don't collide.
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - name: Deploy to Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,6 +1,6 @@
 {
   "date": "2026-11-18",
-  "generated_at": "2026-11-24T15:41:40.697991+00:00",
+  "generated_at": "2026-11-30T05:13:05.248381+00:00",
   "pinot": {
     "smoke": [
       {
@@ -182,24 +182,34 @@
   "pinot_errors": {},
   "yukti": {
     "stats": {
-      "total_users": 397,
-      "total_conversations": 648,
-      "total_agents": 4,
+      "total_users": 400,
+      "total_conversations": 651,
+      "total_agents": 5,
       "today_count": 0,
-      "repeat_consultations": 467,
+      "repeat_consultations": 473,
       "repeat_today": 0,
-      "repeat_percentage": 72.1
+      "repeat_percentage": 72.7
     },
     "astrologers": [
+      {
+        "name": "Arun Pandit",
+        "platform": "app",
+        "property": "Myjyotish",
+        "calls": 0,
+        "chats": 1,
+        "avg_call_duration": 0,
+        "avg_chat_duration": 11.0,
+        "total": 1
+      },
       {
         "name": "Dr. Priya Verma",
         "platform": "app",
         "property": "Amar Ujala",
         "calls": 40,
-        "chats": 47,
+        "chats": 49,
         "avg_call_duration": 142.0,
-        "avg_chat_duration": 3043.4,
-        "total": 87
+        "avg_chat_duration": 2919.8,
+        "total": 89
       },
       {
         "name": "Maha Guru",
@@ -241,9 +251,9 @@
       "web_calls": 0,
       "app_calls": 485,
       "web_chats": 0,
-      "app_chats": 163
+      "app_chats": 166
     },
-    "raw_count": 648,
+    "raw_count": 651,
     "pages_fetched": 7
   },
   "yukti_error": null
