@@ -93,9 +93,15 @@ def fetch_yukti_day(date: str) -> dict:
         "call_count_with_duration": 0,
         "chat_count_with_duration": 0,
     })
+    # Per-platform user ID sets — for per-platform repeat rate
+    users_app = set()
+    users_web = set()
+    users_overall = set()
+    # Per-platform conversation counters
+    plat_conv_count = {"app": 0, "web": 0}
 
     def ingest(convs):
-        """Aggregate one page of conversations into per_astro."""
+        """Aggregate one page of conversations into per_astro + user sets."""
         for c in convs:
             # Safety: property filter (API should already do this but double-check)
             prop = (c.get("property_name") or "").strip()
@@ -110,6 +116,7 @@ def fetch_yukti_day(date: str) -> dict:
             plat = _normalize_platform(c.get("platform"))
             ctype = (c.get("conv_type") or "").lower()
             duration = c.get("duration") or 0
+            user_id = c.get("user_id") or ""
 
             if plat not in ("app", "web"):
                 continue
@@ -117,14 +124,23 @@ def fetch_yukti_day(date: str) -> dict:
             row = per_astro[(name, plat)]
             if ctype == "call":
                 row["calls"] += 1
+                plat_conv_count[plat] += 1
                 if duration:
                     row["call_duration_total"] += int(duration)
                     row["call_count_with_duration"] += 1
             elif ctype == "chat":
                 row["chats"] += 1
+                plat_conv_count[plat] += 1
                 if duration:
                     row["chat_duration_total"] += int(duration)
                     row["chat_count_with_duration"] += 1
+
+            if user_id:
+                users_overall.add(user_id)
+                if plat == "app":
+                    users_app.add(user_id)
+                elif plat == "web":
+                    users_web.add(user_id)
 
     ingest(first.get("recent", []) or [])
 
@@ -193,7 +209,13 @@ def fetch_yukti_day(date: str) -> dict:
         "app_call_duration_count": app_cd_count,
     }
 
-    # --- Stats block (API-side, property-filtered) ---
+    # --- Per-platform repeat metrics (same-day semantics) ---
+    # On a single day: repeat_consultations = total_convs - unique_users.
+    # Across a range the frontend sums both and divides for a weighted mean.
+    app_repeat_convs = max(plat_conv_count["app"] - len(users_app), 0)
+    web_repeat_convs = max(plat_conv_count["web"] - len(users_web), 0)
+
+    # --- Stats block (API-side property-filtered + platform-split locally) ---
     stats = {
         "property": PROPERTY_NAME,
         "total_conversations": int(stats_api.get("total_conversations") or 0),
@@ -202,6 +224,14 @@ def fetch_yukti_day(date: str) -> dict:
         "repeat_consultations": int(stats_api.get("repeat_consultations") or 0),
         "repeat_percentage": float(stats_api.get("repeat_percentage") or 0),
         "today_count": int(stats_api.get("today_count") or 0),
+        # Per-platform (locally computed from recent[] pagination)
+        "total_users_app": len(users_app),
+        "total_users_web": len(users_web),
+        "total_users_local": len(users_overall),  # from pagination, may differ from API
+        "total_conversations_app": plat_conv_count["app"],
+        "total_conversations_web": plat_conv_count["web"],
+        "repeat_consultations_app": app_repeat_convs,
+        "repeat_consultations_web": web_repeat_convs,
     }
 
     # --- Top categories from Yukti's LLM-tagged suggested_categories ---
