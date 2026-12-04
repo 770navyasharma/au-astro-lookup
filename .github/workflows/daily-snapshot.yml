@@ -75,6 +75,14 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
+      - name: Debug Pages files
+        run: |
+          echo "Checking docs directory..."
+          ls -lah docs/
+          echo "Checking files..."
+          find docs -maxdepth 3 -type f | head -50
+
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
