@@ -59,18 +59,31 @@ def _normalize_platform(raw) -> str:
     return "unknown"
 
 
-def _fetch(session: requests.Session, page: int, date: str) -> dict:
+def _fetch(session: requests.Session, page: int, date: str, platform: str = None, per_page: int = PER_PAGE) -> dict:
     params = {
         "page": page,
-        "per_page": PER_PAGE,
+        "per_page": per_page,
         "property": PROPERTY_ID,
         "date_from": date,
         "date_to": date,
     }
+    if platform:
+        params["platform"] = platform
     r = session.get(BASE_URL + CONVERSATIONS_PATH, params=params, timeout=60)
     if r.status_code >= 400:
         raise YuktiError(f"HTTP {r.status_code}: {r.text[:200]}")
     return r.json()
+
+
+def _fetch_stats_only(session: requests.Session, date: str, platform: str) -> dict:
+    """Cheap stats-only fetch: 1 row per page. Used to get platform-filtered
+    repeat_consultations + total_conversations + total_users from the API."""
+    try:
+        d = _fetch(session, 1, date, platform=platform, per_page=1)
+        return d.get("stats", {}) or {}
+    except YuktiError as e:
+        print(f"  warning stats-only ({platform}): {e}")
+        return {}
 
 
 def fetch_yukti_day(date: str) -> dict:
@@ -78,13 +91,21 @@ def fetch_yukti_day(date: str) -> dict:
 
     # --- Page 1: stats block + pagination info + first batch ---
     first = _fetch(session, 1, date)
-    stats_api = first.get("stats", {}) or {}
+    stats_api_overall = first.get("stats", {}) or {}
     suggested = first.get("suggested_categories", []) or []
     pagination = first.get("pagination", {}) or {}
     total_pages = max(int(pagination.get("total_pages") or 1), 1)
     api_total_count = int(pagination.get("total_count") or 0)
 
+    # --- Two extra cheap stats-only calls, platform-filtered ---
+    # These give API-correct per-platform repeat_consultations / total_conversations.
+    # per_page=1 keeps response small; we only need the stats block.
+    stats_api_app = _fetch_stats_only(session, date, "app")
+    stats_api_web = _fetch_stats_only(session, date, "mweb")
+
     # --- Per-astrologer aggregator ---
+    # We only use recent[] pagination for astrologer × platform breakdown +
+    # call durations. Repeat-rate / user counts come from the stats block above.
     per_astro = defaultdict(lambda: {
         "calls": 0,
         "chats": 0,
@@ -93,21 +114,14 @@ def fetch_yukti_day(date: str) -> dict:
         "call_count_with_duration": 0,
         "chat_count_with_duration": 0,
     })
-    # Per-platform user ID sets — for per-platform repeat rate
-    users_app = set()
-    users_web = set()
-    users_overall = set()
-    # Per-platform conversation counters
-    plat_conv_count = {"app": 0, "web": 0}
 
     def ingest(convs):
-        """Aggregate one page of conversations into per_astro + user sets."""
         for c in convs:
             # Safety: property filter (API should already do this but double-check)
             prop = (c.get("property_name") or "").strip()
             if prop and prop != PROPERTY_NAME:
                 continue
-            # Safety: date filter (conversation must be from the queried day)
+            # Safety: date filter
             created_day = (c.get("created_at") or "")[:10]
             if created_day and created_day != date:
                 continue
@@ -116,7 +130,6 @@ def fetch_yukti_day(date: str) -> dict:
             plat = _normalize_platform(c.get("platform"))
             ctype = (c.get("conv_type") or "").lower()
             duration = c.get("duration") or 0
-            user_id = c.get("user_id") or ""
 
             if plat not in ("app", "web"):
                 continue
@@ -124,34 +137,26 @@ def fetch_yukti_day(date: str) -> dict:
             row = per_astro[(name, plat)]
             if ctype == "call":
                 row["calls"] += 1
-                plat_conv_count[plat] += 1
                 if duration:
                     row["call_duration_total"] += int(duration)
                     row["call_count_with_duration"] += 1
             elif ctype == "chat":
                 row["chats"] += 1
-                plat_conv_count[plat] += 1
                 if duration:
                     row["chat_duration_total"] += int(duration)
                     row["chat_count_with_duration"] += 1
 
-            if user_id:
-                users_overall.add(user_id)
-                if plat == "app":
-                    users_app.add(user_id)
-                elif plat == "web":
-                    users_web.add(user_id)
-
     ingest(first.get("recent", []) or [])
 
-    # --- Paginate remaining pages ---
-    for p in range(2, total_pages + 1):
-        try:
-            data = _fetch(session, p, date)
-            ingest(data.get("recent", []) or [])
-            time.sleep(0.1)
-        except YuktiError as e:
-            print(f"  warning page {p}: {e}")
+    # --- Paginate remaining pages (skip if only 1 page, optimization) ---
+    if total_pages > 1 and api_total_count > 0:
+        for p in range(2, total_pages + 1):
+            try:
+                data = _fetch(session, p, date)
+                ingest(data.get("recent", []) or [])
+                time.sleep(0.1)
+            except YuktiError as e:
+                print(f"  warning page {p}: {e}")
 
     # --- Astrologer list (sorted) ---
     astrologers = []
@@ -209,29 +214,26 @@ def fetch_yukti_day(date: str) -> dict:
         "app_call_duration_count": app_cd_count,
     }
 
-    # --- Per-platform repeat metrics (same-day semantics) ---
-    # On a single day: repeat_consultations = total_convs - unique_users.
-    # Across a range the frontend sums both and divides for a weighted mean.
-    app_repeat_convs = max(plat_conv_count["app"] - len(users_app), 0)
-    web_repeat_convs = max(plat_conv_count["web"] - len(users_web), 0)
-
-    # --- Stats block (API-side property-filtered + platform-split locally) ---
+    # --- Stats block (all 3 directly from API — property + platform filtered) ---
     stats = {
         "property": PROPERTY_NAME,
-        "total_conversations": int(stats_api.get("total_conversations") or 0),
-        "total_users": int(stats_api.get("total_users") or 0),
-        "total_agents": int(stats_api.get("total_agents") or 0),
-        "repeat_consultations": int(stats_api.get("repeat_consultations") or 0),
-        "repeat_percentage": float(stats_api.get("repeat_percentage") or 0),
-        "today_count": int(stats_api.get("today_count") or 0),
-        # Per-platform (locally computed from recent[] pagination)
-        "total_users_app": len(users_app),
-        "total_users_web": len(users_web),
-        "total_users_local": len(users_overall),  # from pagination, may differ from API
-        "total_conversations_app": plat_conv_count["app"],
-        "total_conversations_web": plat_conv_count["web"],
-        "repeat_consultations_app": app_repeat_convs,
-        "repeat_consultations_web": web_repeat_convs,
+        # OVERALL (no platform filter)
+        "total_conversations": int(stats_api_overall.get("total_conversations") or 0),
+        "total_users":         int(stats_api_overall.get("total_users") or 0),
+        "total_agents":        int(stats_api_overall.get("total_agents") or 0),
+        "repeat_consultations":int(stats_api_overall.get("repeat_consultations") or 0),
+        "repeat_percentage":   float(stats_api_overall.get("repeat_percentage") or 0),
+        "today_count":         int(stats_api_overall.get("today_count") or 0),
+        # APP (platform=app)
+        "total_conversations_app": int(stats_api_app.get("total_conversations") or 0),
+        "total_users_app":         int(stats_api_app.get("total_users") or 0),
+        "repeat_consultations_app":int(stats_api_app.get("repeat_consultations") or 0),
+        "repeat_percentage_app":   float(stats_api_app.get("repeat_percentage") or 0),
+        # WEB (platform=mweb)
+        "total_conversations_web": int(stats_api_web.get("total_conversations") or 0),
+        "total_users_web":         int(stats_api_web.get("total_users") or 0),
+        "repeat_consultations_web":int(stats_api_web.get("repeat_consultations") or 0),
+        "repeat_percentage_web":   float(stats_api_web.get("repeat_percentage") or 0),
     }
 
     # --- Top categories from Yukti's LLM-tagged suggested_categories ---
@@ -241,9 +243,10 @@ def fetch_yukti_day(date: str) -> dict:
         if n:
             top_categories.append({"name": n, "count": int(item.get("total") or 0)})
 
-    print(f"  day={date}: api_stats={stats['total_conversations']} convs, {stats['total_users']} users, "
-          f"{stats['repeat_percentage']}% repeat | paginated={totals['overall_convs']} convs across {total_pages} pages "
-          f"({len(astrologers)} astro×platform rows)")
+    print(f"  day={date}: overall {stats['total_conversations']}c/{stats['total_users']}u/{stats['repeat_percentage']}%r "
+          f"| app {stats['total_conversations_app']}c/{stats['total_users_app']}u/{stats['repeat_percentage_app']}%r "
+          f"| web {stats['total_conversations_web']}c/{stats['total_users_web']}u/{stats['repeat_percentage_web']}%r "
+          f"| paginated {totals['overall_convs']} across {total_pages} pages, {len(astrologers)} rows")
 
     return {
         "stats": stats,
