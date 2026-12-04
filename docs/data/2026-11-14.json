@@ -1,6 +1,6 @@
 {
   "date": "2026-11-14",
-  "generated_at": "2026-12-03T10:27:48.029924+00:00",
+  "generated_at": "2026-12-04T06:15:23.410827+00:00",
   "pinot": {
     "smoke": [
       {
@@ -239,50 +239,70 @@
   "yukti": {
     "stats": {
       "property": "Amar Ujala",
-      "total_conversations": 1103,
+      "total_conversations": 572,
       "total_users": 368,
       "total_agents": 4,
-      "repeat_consultations": 735,
-      "repeat_percentage_overall": 66.6,
-      "repeat_percentage_app": 18.5,
-      "repeat_percentage_web": 497.6,
+      "repeat_consultations": 395,
+      "repeat_percentage": 69.1,
+      "today_count": 0,
+      "total_conversations_app": 531,
       "total_users_app": 334,
-      "total_users_web": 368,
-      "repeat_percentage": 66.6
+      "repeat_consultations_app": 384,
+      "repeat_percentage_app": 72.3,
+      "total_conversations_web": 41,
+      "total_users_web": 35,
+      "repeat_consultations_web": 10,
+      "repeat_percentage_web": 24.4
     },
     "astrologers": [
       {
         "name": "Dr. Priya Verma",
         "platform": "app",
-        "calls": 104,
-        "chats": 76,
-        "avg_call_duration": 110.7,
-        "avg_chat_duration": 3282.7,
-        "total": 180
+        "calls": 52,
+        "chats": 38,
+        "call_duration_total": 5757,
+        "chat_duration_total": 124743,
+        "call_count_with_duration": 46,
+        "chat_count_with_duration": 37,
+        "avg_call_duration": 125.2,
+        "avg_chat_duration": 3371.4,
+        "total": 90
       },
       {
         "name": "Dr. Priya Verma",
         "platform": "web",
         "calls": 4,
         "chats": 13,
-        "avg_call_duration": 70.8,
+        "call_duration_total": 283,
+        "chat_duration_total": 5827,
+        "call_count_with_duration": 3,
+        "chat_count_with_duration": 13,
+        "avg_call_duration": 94.3,
         "avg_chat_duration": 448.2,
         "total": 17
       },
       {
         "name": "Maha Guru",
         "platform": "app",
-        "calls": 626,
-        "chats": 90,
-        "avg_call_duration": 323.1,
-        "avg_chat_duration": 2476.7,
-        "total": 716
+        "calls": 313,
+        "chats": 45,
+        "call_duration_total": 101139,
+        "chat_duration_total": 111453,
+        "call_count_with_duration": 232,
+        "chat_count_with_duration": 42,
+        "avg_call_duration": 435.9,
+        "avg_chat_duration": 2653.6,
+        "total": 358
       },
       {
         "name": "Maha Guru",
         "platform": "web",
         "calls": 3,
         "chats": 5,
+        "call_duration_total": 414,
+        "chat_duration_total": 4484,
+        "call_count_with_duration": 3,
+        "chat_count_with_duration": 5,
         "avg_call_duration": 138.0,
         "avg_chat_duration": 896.8,
         "total": 8
@@ -290,142 +310,165 @@
       {
         "name": "Saumya Nautiyal",
         "platform": "app",
-        "calls": 72,
-        "chats": 34,
-        "avg_call_duration": 100.5,
-        "avg_chat_duration": 2945.9,
-        "total": 106
+        "calls": 36,
+        "chats": 17,
+        "call_duration_total": 3619,
+        "chat_duration_total": 50080,
+        "call_count_with_duration": 31,
+        "chat_count_with_duration": 15,
+        "avg_call_duration": 116.7,
+        "avg_chat_duration": 3338.7,
+        "total": 53
       },
       {
         "name": "Saumya Nautiyal",
         "platform": "web",
         "calls": 7,
         "chats": 4,
-        "avg_call_duration": 56.9,
+        "call_duration_total": 398,
+        "chat_duration_total": 721,
+        "call_count_with_duration": 4,
+        "chat_count_with_duration": 4,
+        "avg_call_duration": 99.5,
         "avg_chat_duration": 180.2,
         "total": 11
       },
       {
         "name": "अजय त्रिपाठी",
         "platform": "app",
-        "calls": 38,
-        "chats": 22,
-        "avg_call_duration": 77.1,
+        "calls": 19,
+        "chats": 11,
+        "call_duration_total": 1465,
+        "chat_duration_total": 30905,
+        "call_count_with_duration": 16,
+        "chat_count_with_duration": 11,
+        "avg_call_duration": 91.6,
         "avg_chat_duration": 2809.5,
-        "total": 60
+        "total": 30
       },
       {
         "name": "अजय त्रिपाठी",
         "platform": "web",
         "calls": 1,
         "chats": 4,
-        "avg_call_duration": 0.0,
+        "call_duration_total": 0,
+        "chat_duration_total": 722,
+        "call_count_with_duration": 0,
+        "chat_count_with_duration": 4,
+        "avg_call_duration": 0,
         "avg_chat_duration": 180.5,
         "total": 5
       }
     ],
     "avg_duration": {
-      "web": 73.0,
-      "app": 266.6,
-      "overall": 263.2
+      "web": 109.5,
+      "app": 344.6,
+      "overall": 337.5,
+      "web_call_duration_total": 1095,
+      "web_call_duration_count": 10,
+      "app_call_duration_total": 111980,
+      "app_call_duration_count": 325
     },
     "totals": {
+      "app_calls": 420,
+      "app_chats": 111,
       "web_calls": 15,
-      "app_calls": 840,
       "web_chats": 26,
-      "app_chats": 222,
-      "overall_calls": 855,
-      "overall_chats": 248,
-      "overall_convs": 1103
+      "overall_calls": 435,
+      "overall_chats": 137,
+      "overall_convs": 572
     },
     "categories": [
       {
         "name": "Legal Matters",
-        "count": 34
+        "count": 17
       },
       {
         "name": "Legal & Disputes",
-        "count": 6
+        "count": 3
       },
       {
         "name": "Mental Health Crisis",
-        "count": 4
+        "count": 2
       },
       {
         "name": "Technical Support",
-        "count": 2
+        "count": 1
       },
       {
         "name": "Legal & Litigation",
-        "count": 2
+        "count": 1
       },
       {
         "name": "Legal & Dispute Resolution",
-        "count": 2
+        "count": 1
       },
       {
         "name": "Environment & Sustainability",
-        "count": 2
+        "count": 1
       },
       {
         "name": "Legal & Divorce",
-        "count": 2
+        "count": 1
       },
       {
         "name": "Sports & Competitions",
-        "count": 2
+        "count": 1
       },
       {
         "name": "Legal & Criminal Matters",
-        "count": 2
+        "count": 1
       },
       {
         "name": "Legal & Court Cases",
-        "count": 2
+        "count": 1
       },
       {
         "name": "Addictions & Behavioral Health",
-        "count": 2
+        "count": 1
       },
       {
         "name": "Agriculture",
-        "count": 2
+        "count": 1
       },
       {
         "name": "Politics & Elections",
-        "count": 2
+        "count": 1
       },
       {
         "name": "Technical Support & Programming",
-        "count": 2
+        "count": 1
       },
       {
         "name": "Mental Health & Wellbeing",
-        "count": 2
+        "count": 1
       },
       {
         "name": "Vastu & Home Harmonics",
-        "count": 2
+        "count": 1
       },
       {
         "name": "Lost & Found Items",
-        "count": 2
+        "count": 1
       },
       {
         "name": "Mental Health & Counseling Support",
-        "count": 2
+        "count": 1
       },
       {
         "name": "Legal & Administrative",
-        "count": 2
+        "count": 1
+      },
+      {
+        "name": "Legal & Governance",
+        "count": 1
       }
     ],
-    "raw_count": 1103,
-    "raw_count_app": 1062,
+    "raw_count": 572,
+    "raw_count_app": 531,
     "raw_count_web": 41,
-    "property_filter": "Amar Ujala",
-    "api_raw_count_app": 531,
-    "api_raw_count_web": 572
+    "pages_fetched": 6,
+    "api_total_count": 572
   },
   "yukti_error": null
 }
