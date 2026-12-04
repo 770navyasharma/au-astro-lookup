@@ -2,7 +2,7 @@ name: Daily Snapshot
 
 on:
   schedule:
-    - cron: "30 20 * * *"   # 02:00 IST = 20:30 UTC previous day
+    - cron: "30 20 * * *"
   workflow_dispatch:
     inputs:
       date:
@@ -88,12 +88,6 @@ jobs:
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
-
-      - name: Debug Pages files
-        run: |
-          echo "Checking docs directory..."
-          ls -lah docs/
-          find docs -maxdepth 3 -type f | head -50
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
