@@ -1,6 +1,6 @@
 {
   "date": "2026-12-03",
-  "generated_at": "2026-12-04T05:06:01.976189+00:00",
+  "generated_at": "2026-12-04T05:19:04.368543+00:00",
   "pinot": {
     "smoke": [
       {
@@ -245,13 +245,14 @@
       "repeat_consultations": 532,
       "repeat_percentage": 73.2,
       "today_count": 0,
-      "total_users_app": 436,
-      "total_users_web": 14,
-      "total_users_local": 450,
       "total_conversations_app": 708,
+      "total_users_app": 436,
+      "repeat_consultations_app": 522,
+      "repeat_percentage_app": 73.7,
       "total_conversations_web": 19,
-      "repeat_consultations_app": 272,
-      "repeat_consultations_web": 5
+      "total_users_web": 14,
+      "repeat_consultations_web": 9,
+      "repeat_percentage_web": 47.4
     },
     "astrologers": [
       {
