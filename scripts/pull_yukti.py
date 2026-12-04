@@ -1,28 +1,26 @@
 """
-Yukti scraper — Amar Ujala property only (v2.7).
+Yukti scraper — v2.9 (one paginated pull per day, trust stats block).
 
-Important corrections in this revision:
-  - **Strict property filter**: Yukti's `property` param is advisory; the API
-    returns ALL properties in `recent[]`. We filter client-side to the configured
-    property name (default "Amar Ujala") so Myjyotish / other properties do NOT
-    bleed into the counts.
-  - **Strict conv-date filter**: `recent[]` can include conversations whose
-    `created_at` falls outside the requested day. We filter to the exact day
-    so day-wise aggregation stays correct.
-  - **Repeat rate computed locally** from the filtered conversations
-    (unique-users vs total-convs on that day) — Yukti's `stats.repeat_percentage`
-    is for ALL properties combined, so unusable for Amar Ujala-specific numbers.
+Confirmed via DevTools network probe:
+  - `property=57398d264f1c1b0016ac7a02` filter DOES work on the API side.
+    The response's `stats` block is pre-filtered (total_agents returned as 4
+    for Amar Ujala; the 11-agent list does not appear).
+  - `stats.total_conversations`, `stats.total_users`, `stats.repeat_consultations`
+    and `stats.repeat_percentage` are correct property-filtered numbers for the
+    queried day.
+  - For agent-wise + duration + platform split we paginate all pages and
+    aggregate from `recent[]` client-side.
 
-ENV VARS
-    YUKTI_BASE_URL          default https://yukti-ui.amarujala.com
-    AU_PROPERTY_ID          default 57398d264f1c1b0016ac7a02
-    YUKTI_PROPERTY_NAME     default "Amar Ujala"
-    YUKTI_COOKIE            optional
+Range aggregation (done in the frontend) uses:
+  - Total conversations: sum of per-day stats.total_conversations
+  - Repeat rate: sum(repeat_consultations) / sum(total_conversations) × 100
+  - Platform split / astrologer split / durations: sum of per-day counts
 """
+
 import os
 import time
 import requests
-from collections import defaultdict, Counter
+from collections import defaultdict
 
 BASE_URL = os.environ.get("YUKTI_BASE_URL", "https://yukti-ui.amarujala.com")
 PROPERTY_ID = os.environ.get("AU_PROPERTY_ID", "57398d264f1c1b0016ac7a02")
@@ -30,7 +28,7 @@ PROPERTY_NAME = os.environ.get("YUKTI_PROPERTY_NAME", "Amar Ujala")
 COOKIE = os.environ.get("YUKTI_COOKIE", "")
 
 CONVERSATIONS_PATH = "/api/dashboard/conversations"
-PER_PAGE = 100
+PER_PAGE = 100  # bigger page = fewer requests
 
 
 class YuktiError(Exception):
@@ -40,7 +38,7 @@ class YuktiError(Exception):
 def _session() -> requests.Session:
     s = requests.Session()
     s.headers.update({
-        "User-Agent": "au-astro-lookup/2.7",
+        "User-Agent": "au-astro-lookup/2.9",
         "Referer": f"{BASE_URL}/dashboard/conversations",
     })
     if COOKIE:
@@ -48,25 +46,10 @@ def _session() -> requests.Session:
     return s
 
 
-def _fetch_page(session, date: str, page: int, platform: str) -> dict:
-    params = {
-        "page": page,
-        "per_page": PER_PAGE,
-        "property": PROPERTY_ID,
-        "platform": platform,
-        "date_from": date,
-        "date_to": date,
-    }
-    r = session.get(BASE_URL + CONVERSATIONS_PATH, params=params, timeout=60)
-    if r.status_code >= 400:
-        raise YuktiError(f"{platform} page {page}: {r.status_code} {r.text[:200]}")
-    return r.json()
-
-
 def _normalize_platform(raw) -> str:
     if not raw:
         return "unknown"
-    s = str(raw).lower()
+    s = str(raw).lower().strip()
     if s in ("web", "mweb", "mobile_web", "desktop", "tab_web"):
         return "web"
     if s in ("app", "android", "ios", "mobile"):
@@ -76,97 +59,85 @@ def _normalize_platform(raw) -> str:
     return "unknown"
 
 
-def _ingest_page(convs, per_astro, user_convs, day: str, allowed_property: str) -> int:
-    """Per-conversation aggregation. Strict property + date filter.
-    Returns the number of rows KEPT after filtering (for logging)."""
-    kept = 0
-    for c in convs:
-        # 1. Property filter — only conversations for our property
-        if (c.get("property_name") or "").strip() != allowed_property:
-            continue
-        # 2. Date filter — only conversations whose created_at is the queried day
-        created = (c.get("created_at") or "")[:10]
-        if created != day:
-            continue
-
-        name = c.get("agent_name") or "Unknown"
-        plat = _normalize_platform(c.get("platform"))
-        # Only count app/web (drop whatsapp / unknown for this dashboard's scope)
-        if plat not in ("app", "web"):
-            continue
-        ctype = (c.get("conv_type") or "").lower()
-        duration = c.get("duration") or 0
-        user_id = c.get("user_id") or ""
-
-        key = (name, plat)
-        row = per_astro[key]
-        if ctype == "call":
-            row["calls"] += 1
-            if duration:
-                row["call_duration_total"] += int(duration)
-            kept += 1
-        elif ctype == "chat":
-            row["chats"] += 1
-            if duration:
-                row["chat_duration_total"] += int(duration)
-            kept += 1
-
-        if user_id:
-            user_convs[user_id] += 1
-    return kept
-
-
-def _pull_platform(session, date: str, platform: str, per_astro, user_convs,
-                   suggested_categories, allowed_property: str):
-    """Paginate one platform. Returns (raw_count_from_pagination, kept_after_filter)."""
-    try:
-        first = _fetch_page(session, date, 1, platform)
-    except YuktiError as e:
-        print(f"  warning ({platform}): page 1 failed: {e}")
-        return 0, 0
-
-    pagination = first.get("pagination", {}) or {}
-    total_pages = pagination.get("total_pages", 1)
-    raw_count = pagination.get("total_count", 0)
-
-    # Suggested categories (top-level) — these are already filtered by whatever
-    # query the API actually honored; take them as-is (may include other props)
-    for item in (first.get("suggested_categories") or []):
-        n = (item.get("name") or "").strip()
-        if not n:
-            continue
-        suggested_categories[n] += int(item.get("total") or 0)
-
-    kept = _ingest_page(first.get("recent", []), per_astro, user_convs, date, allowed_property)
-
-    for p in range(2, total_pages + 1):
-        try:
-            page_data = _fetch_page(session, date, p, platform)
-            kept += _ingest_page(page_data.get("recent", []), per_astro, user_convs, date, allowed_property)
-            time.sleep(0.15)
-        except YuktiError as e:
-            print(f"  warning ({platform}): skipping page {p}: {e}")
-
-    print(f"  {platform}: {raw_count} raw conv in response → {kept} kept after {allowed_property} + date filter")
-    return raw_count, kept
+def _fetch(session: requests.Session, page: int, date: str) -> dict:
+    params = {
+        "page": page,
+        "per_page": PER_PAGE,
+        "property": PROPERTY_ID,
+        "date_from": date,
+        "date_to": date,
+    }
+    r = session.get(BASE_URL + CONVERSATIONS_PATH, params=params, timeout=60)
+    if r.status_code >= 400:
+        raise YuktiError(f"HTTP {r.status_code}: {r.text[:200]}")
+    return r.json()
 
 
 def fetch_yukti_day(date: str) -> dict:
-    """Pull one day's data, filtered strictly to one property + that exact day."""
     session = _session()
-    per_astro = defaultdict(
-        lambda: {"calls": 0, "chats": 0, "call_duration_total": 0, "chat_duration_total": 0}
-    )
-    user_convs_app = Counter()
-    user_convs_web = Counter()
-    suggested_categories = Counter()
 
-    app_raw, app_kept = _pull_platform(session, date, "app", per_astro, user_convs_app,
-                                        suggested_categories, PROPERTY_NAME)
-    web_raw, web_kept = _pull_platform(session, date, "web", per_astro, user_convs_web,
-                                        suggested_categories, PROPERTY_NAME)
+    # --- Page 1: stats block + pagination info + first batch ---
+    first = _fetch(session, 1, date)
+    stats_api = first.get("stats", {}) or {}
+    suggested = first.get("suggested_categories", []) or []
+    pagination = first.get("pagination", {}) or {}
+    total_pages = max(int(pagination.get("total_pages") or 1), 1)
+    api_total_count = int(pagination.get("total_count") or 0)
 
-    # Build astrologer list (filtered to property already)
+    # --- Per-astrologer aggregator ---
+    per_astro = defaultdict(lambda: {
+        "calls": 0,
+        "chats": 0,
+        "call_duration_total": 0,
+        "chat_duration_total": 0,
+        "call_count_with_duration": 0,
+        "chat_count_with_duration": 0,
+    })
+
+    def ingest(convs):
+        """Aggregate one page of conversations into per_astro."""
+        for c in convs:
+            # Safety: property filter (API should already do this but double-check)
+            prop = (c.get("property_name") or "").strip()
+            if prop and prop != PROPERTY_NAME:
+                continue
+            # Safety: date filter (conversation must be from the queried day)
+            created_day = (c.get("created_at") or "")[:10]
+            if created_day and created_day != date:
+                continue
+
+            name = c.get("agent_name") or "Unknown"
+            plat = _normalize_platform(c.get("platform"))
+            ctype = (c.get("conv_type") or "").lower()
+            duration = c.get("duration") or 0
+
+            if plat not in ("app", "web"):
+                continue
+
+            row = per_astro[(name, plat)]
+            if ctype == "call":
+                row["calls"] += 1
+                if duration:
+                    row["call_duration_total"] += int(duration)
+                    row["call_count_with_duration"] += 1
+            elif ctype == "chat":
+                row["chats"] += 1
+                if duration:
+                    row["chat_duration_total"] += int(duration)
+                    row["chat_count_with_duration"] += 1
+
+    ingest(first.get("recent", []) or [])
+
+    # --- Paginate remaining pages ---
+    for p in range(2, total_pages + 1):
+        try:
+            data = _fetch(session, p, date)
+            ingest(data.get("recent", []) or [])
+            time.sleep(0.1)
+        except YuktiError as e:
+            print(f"  warning page {p}: {e}")
+
+    # --- Astrologer list (sorted) ---
     astrologers = []
     for (name, plat), v in sorted(per_astro.items()):
         total = v["calls"] + v["chats"]
@@ -175,69 +146,74 @@ def fetch_yukti_day(date: str) -> dict:
             "platform": plat,
             "calls": v["calls"],
             "chats": v["chats"],
-            "avg_call_duration": round(v["call_duration_total"] / v["calls"], 1) if v["calls"] else 0,
-            "avg_chat_duration": round(v["chat_duration_total"] / v["chats"], 1) if v["chats"] else 0,
+            # Raw duration totals so the frontend can sum across days accurately
+            "call_duration_total": v["call_duration_total"],
+            "chat_duration_total": v["chat_duration_total"],
+            "call_count_with_duration": v["call_count_with_duration"],
+            "chat_count_with_duration": v["chat_count_with_duration"],
+            # Pre-computed per-day averages (convenience)
+            "avg_call_duration": round(v["call_duration_total"] / v["call_count_with_duration"], 1) if v["call_count_with_duration"] else 0,
+            "avg_chat_duration": round(v["chat_duration_total"] / v["chat_count_with_duration"], 1) if v["chat_count_with_duration"] else 0,
             "total": total,
         })
 
+    # --- Platform totals from astrologer aggregation ---
     def _plat_sum(plat, key):
         return sum(a[key] for a in astrologers if a["platform"] == plat)
 
     totals = {
-        "web_calls": _plat_sum("web", "calls"),
         "app_calls": _plat_sum("app", "calls"),
-        "web_chats": _plat_sum("web", "chats"),
         "app_chats": _plat_sum("app", "chats"),
+        "web_calls": _plat_sum("web", "calls"),
+        "web_chats": _plat_sum("web", "chats"),
     }
-    totals["overall_calls"] = totals["web_calls"] + totals["app_calls"]
-    totals["overall_chats"] = totals["web_chats"] + totals["app_chats"]
+    totals["overall_calls"] = totals["app_calls"] + totals["web_calls"]
+    totals["overall_chats"] = totals["app_chats"] + totals["web_chats"]
     totals["overall_convs"] = totals["overall_calls"] + totals["overall_chats"]
 
-    # Durations — weighted mean
-    web_calls = totals["web_calls"]
-    app_calls = totals["app_calls"]
-    web_call_dur = sum(a["avg_call_duration"] * a["calls"] for a in astrologers if a["platform"] == "web")
-    app_call_dur = sum(a["avg_call_duration"] * a["calls"] for a in astrologers if a["platform"] == "app")
+    # --- Platform-level call duration (weighted by count-with-duration) ---
+    def _plat_dur_total(plat):
+        return sum(per_astro[(n, p)]["call_duration_total"] for (n, p) in per_astro if p == plat)
+
+    def _plat_dur_count(plat):
+        return sum(per_astro[(n, p)]["call_count_with_duration"] for (n, p) in per_astro if p == plat)
+
+    web_cd_total = _plat_dur_total("web")
+    web_cd_count = _plat_dur_count("web")
+    app_cd_total = _plat_dur_total("app")
+    app_cd_count = _plat_dur_count("app")
+
     avg_duration = {
-        "web": round(web_call_dur / web_calls, 1) if web_calls else 0,
-        "app": round(app_call_dur / app_calls, 1) if app_calls else 0,
-        "overall": round((web_call_dur + app_call_dur) / (web_calls + app_calls), 1) if (web_calls + app_calls) else 0,
+        "web":     round(web_cd_total / web_cd_count, 1) if web_cd_count else 0,
+        "app":     round(app_cd_total / app_cd_count, 1) if app_cd_count else 0,
+        "overall": round((web_cd_total + app_cd_total) / (web_cd_count + app_cd_count), 1) if (web_cd_count + app_cd_count) else 0,
+        "web_call_duration_total": web_cd_total,
+        "web_call_duration_count": web_cd_count,
+        "app_call_duration_total": app_cd_total,
+        "app_call_duration_count": app_cd_count,
     }
 
-    # Repeat rate — computed ourselves from the filtered user→conv counts.
-    # "Same-day repeat": a conversation is a repeat if it's not the user's first
-    # that day. repeat_convs = sum over users of (count - 1).
-    def _repeat_metrics(user_convs: Counter, conv_total: int):
-        uniq_users = len(user_convs)
-        repeat_convs = sum(c - 1 for c in user_convs.values() if c > 1)
-        pct = round(repeat_convs / conv_total * 100, 1) if conv_total else 0
-        return uniq_users, repeat_convs, pct
-
-    app_users, app_repeat_convs, app_repeat_pct = _repeat_metrics(user_convs_app, totals["app_calls"] + totals["app_chats"])
-    web_users, web_repeat_convs, web_repeat_pct = _repeat_metrics(user_convs_web, totals["web_calls"] + totals["web_chats"])
-
-    # Overall: combine app + web user sets
-    overall_users = Counter()
-    for u, c in user_convs_app.items(): overall_users[u] += c
-    for u, c in user_convs_web.items(): overall_users[u] += c
-    uniq_users_overall, overall_repeat_convs, overall_repeat_pct = _repeat_metrics(overall_users, totals["overall_convs"])
-
+    # --- Stats block (API-side, property-filtered) ---
     stats = {
         "property": PROPERTY_NAME,
-        "total_conversations": totals["overall_convs"],
-        "total_users": uniq_users_overall,
-        "total_agents": len({a["name"] for a in astrologers}),
-        "repeat_consultations": overall_repeat_convs,
-        "repeat_percentage_overall": overall_repeat_pct,
-        "repeat_percentage_app": app_repeat_pct,
-        "repeat_percentage_web": web_repeat_pct,
-        "total_users_app": app_users,
-        "total_users_web": web_users,
-        # Legacy field kept for backward-compat with older frontend code
-        "repeat_percentage": overall_repeat_pct,
+        "total_conversations": int(stats_api.get("total_conversations") or 0),
+        "total_users": int(stats_api.get("total_users") or 0),
+        "total_agents": int(stats_api.get("total_agents") or 0),
+        "repeat_consultations": int(stats_api.get("repeat_consultations") or 0),
+        "repeat_percentage": float(stats_api.get("repeat_percentage") or 0),
+        "today_count": int(stats_api.get("today_count") or 0),
     }
 
-    top_categories = [{"name": k, "count": v} for k, v in suggested_categories.most_common(20)]
+    # --- Top categories from Yukti's LLM-tagged suggested_categories ---
+    top_categories = []
+    for item in suggested:
+        n = (item.get("name") or "").strip()
+        if n:
+            top_categories.append({"name": n, "count": int(item.get("total") or 0)})
+
+    print(f"  day={date}: api_stats={stats['total_conversations']} convs, {stats['total_users']} users, "
+          f"{stats['repeat_percentage']}% repeat | paginated={totals['overall_convs']} convs across {total_pages} pages "
+          f"({len(astrologers)} astro×platform rows)")
 
     return {
         "stats": stats,
@@ -245,17 +221,15 @@ def fetch_yukti_day(date: str) -> dict:
         "avg_duration": avg_duration,
         "totals": totals,
         "categories": top_categories,
-        "raw_count": totals["overall_convs"],
+        "raw_count": stats["total_conversations"],
         "raw_count_app": totals["app_calls"] + totals["app_chats"],
         "raw_count_web": totals["web_calls"] + totals["web_chats"],
-        "property_filter": PROPERTY_NAME,
-        "api_raw_count_app": app_raw,   # for debugging: what Yukti returned
-        "api_raw_count_web": web_raw,
+        "pages_fetched": total_pages,
+        "api_total_count": api_total_count,
     }
 
 
 if __name__ == "__main__":
     import sys, json
-    d = sys.argv[1] if len(sys.argv) > 1 else "2026-11-17"
-    out = fetch_yukti_day(d)
-    print(json.dumps(out, indent=2, ensure_ascii=False))
+    d = sys.argv[1] if len(sys.argv) > 1 else "2026-12-03"
+    print(json.dumps(fetch_yukti_day(d), indent=2, ensure_ascii=False))
