@@ -249,17 +249,43 @@ function aggregateSnaps(snaps) {
         agg.dur_totals.app_count += y.avg_duration.app_call_duration_count || 0;
       }
       for (const c of (y.categories || [])) agg.categories[c.name] = (agg.categories[c.name] || 0) + (c.count || 0);
-      // Stats block: range-level aggregate using sum/sum for repeat %
+      // Stats block: per-day aggregate using sum/sum formula for repeat %
       const st = y.stats || {};
-      agg.stats_sum.total_conversations      += Number(st.total_conversations || 0);
-      agg.stats_sum.total_conversations_app  += Number(st.total_conversations_app || 0);
-      agg.stats_sum.total_conversations_web  += Number(st.total_conversations_web || 0);
-      agg.stats_sum.total_users              += Number(st.total_users || 0);
-      agg.stats_sum.total_users_app          += Number(st.total_users_app || 0);
-      agg.stats_sum.total_users_web          += Number(st.total_users_web || 0);
-      agg.stats_sum.repeat_consultations     += Number(st.repeat_consultations || 0);
-      agg.stats_sum.repeat_consultations_app += Number(st.repeat_consultations_app || 0);
-      agg.stats_sum.repeat_consultations_web += Number(st.repeat_consultations_web || 0);
+      const t_overall = Number(st.total_conversations || 0);
+      const r_overall = Number(st.repeat_consultations || 0);
+      const u_overall = Number(st.total_users || 0);
+
+      // Prefer API-provided platform splits (v2.11+). If missing (older snapshots),
+      // derive proportionally from recent[] pagination counts so no data is lost.
+      let t_app = st.total_conversations_app;
+      let t_web = st.total_conversations_web;
+      let r_app = st.repeat_consultations_app;
+      let r_web = st.repeat_consultations_web;
+      let u_app = st.total_users_app;
+      let u_web = st.total_users_web;
+
+      const paginated_app = (y.totals?.app_calls || 0) + (y.totals?.app_chats || 0);
+      const paginated_web = (y.totals?.web_calls || 0) + (y.totals?.web_chats || 0);
+      const paginated_tot = paginated_app + paginated_web;
+      const app_share = paginated_tot > 0 ? paginated_app / paginated_tot : 0;
+      const web_share = paginated_tot > 0 ? paginated_web / paginated_tot : 0;
+
+      if (t_app == null) t_app = Math.round(t_overall * app_share);
+      if (t_web == null) t_web = t_overall - t_app;
+      if (r_app == null) r_app = Math.round(r_overall * app_share);
+      if (r_web == null) r_web = r_overall - r_app;
+      if (u_app == null) u_app = Math.round(u_overall * app_share);
+      if (u_web == null) u_web = u_overall - u_app;
+
+      agg.stats_sum.total_conversations      += t_overall;
+      agg.stats_sum.total_conversations_app  += Number(t_app) || 0;
+      agg.stats_sum.total_conversations_web  += Number(t_web) || 0;
+      agg.stats_sum.total_users              += u_overall;
+      agg.stats_sum.total_users_app          += Number(u_app) || 0;
+      agg.stats_sum.total_users_web          += Number(u_web) || 0;
+      agg.stats_sum.repeat_consultations     += r_overall;
+      agg.stats_sum.repeat_consultations_app += Number(r_app) || 0;
+      agg.stats_sum.repeat_consultations_web += Number(r_web) || 0;
       agg.raw_total += Number(y.raw_count || 0);
     }
     if (s.pinot) {
