@@ -364,8 +364,11 @@ function renderKPIs(agg, dates) {
 
   const installsNum = agg.installs || 0;
 
+  // total_users is per-day unique — summing across a range double-counts
+  // returning users, so show it as avg/day (honest for both single-day and range).
+  const usersPerDay = Math.round(totalUsers / n);
   const tiles = [
-    { label: "Total Conversations", value: fmt(totalConvs),  sub: `${fmt(totalUsers)} unique users`, sub2: `${fmt(Math.round(totalConvs/n))} / day` },
+    { label: "Total Conversations", value: fmt(totalConvs),  sub: `${fmt(usersPerDay)} unique users / day avg`, sub2: `${fmt(Math.round(totalConvs/n))} / day` },
     { label: "Total Calls",         value: fmt(calls),       sub: `${fmt(Math.round(calls/n))} / day` },
     { label: "Total Chats",         value: fmt(chats),       sub: `${fmt(Math.round(chats/n))} / day` },
     { label: "Avg Call Duration",   value: fmtDuration(dur), sub: `${n} day${n>1?"s":""}` },
