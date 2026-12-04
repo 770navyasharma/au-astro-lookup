@@ -76,6 +76,7 @@ html,body{margin:0;padding:0;background:var(--wash);color:var(--ink);font-family
 .kpi-value{font-family:'Fraunces',serif;font-weight:600;font-size:28px;line-height:1.1;letter-spacing:-0.01em;color:var(--ink)}
 .kpi-value small{font-size:14px;font-weight:400;color:var(--muted);margin-left:4px}
 .kpi-sub{font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace;margin-top:auto}
+.kpi-sub-2{margin-top:2px;opacity:0.8}
 
 /* ============ MODULE ============ */
 .module{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:24px 26px;margin-bottom:22px}

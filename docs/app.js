@@ -209,9 +209,9 @@ function emptyAgg() {
     installs: 0, install_users: 0,
     // Range-level aggregates from Yukti stats block (API-filtered)
     stats_sum: {
-      total_conversations: 0,
-      total_users: 0,
-      repeat_consultations: 0,
+      total_conversations: 0, total_conversations_app: 0, total_conversations_web: 0,
+      total_users: 0,        total_users_app: 0,        total_users_web: 0,
+      repeat_consultations: 0, repeat_consultations_app: 0, repeat_consultations_web: 0,
     },
     // Raw duration accumulators for weighted avg
     dur_totals: { web_sec: 0, web_count: 0, app_sec: 0, app_count: 0 },
@@ -251,9 +251,15 @@ function aggregateSnaps(snaps) {
       for (const c of (y.categories || [])) agg.categories[c.name] = (agg.categories[c.name] || 0) + (c.count || 0);
       // Stats block: range-level aggregate using sum/sum for repeat %
       const st = y.stats || {};
-      agg.stats_sum.total_conversations += Number(st.total_conversations || 0);
-      agg.stats_sum.total_users         += Number(st.total_users || 0);
-      agg.stats_sum.repeat_consultations += Number(st.repeat_consultations || 0);
+      agg.stats_sum.total_conversations      += Number(st.total_conversations || 0);
+      agg.stats_sum.total_conversations_app  += Number(st.total_conversations_app || 0);
+      agg.stats_sum.total_conversations_web  += Number(st.total_conversations_web || 0);
+      agg.stats_sum.total_users              += Number(st.total_users || 0);
+      agg.stats_sum.total_users_app          += Number(st.total_users_app || 0);
+      agg.stats_sum.total_users_web          += Number(st.total_users_web || 0);
+      agg.stats_sum.repeat_consultations     += Number(st.repeat_consultations || 0);
+      agg.stats_sum.repeat_consultations_app += Number(st.repeat_consultations_app || 0);
+      agg.stats_sum.repeat_consultations_web += Number(st.repeat_consultations_web || 0);
       agg.raw_total += Number(y.raw_count || 0);
     }
     if (s.pinot) {
@@ -279,10 +285,12 @@ function aggregateSnaps(snaps) {
   };
   // Repeat rate across range: sum(repeat_consultations) / sum(total_conversations) × 100
   const ss = agg.stats_sum;
-  const repeatPct = ss.total_conversations > 0
-    ? Math.round(ss.repeat_consultations / ss.total_conversations * 1000) / 10
-    : 0;
-  agg.repeat_rate = { overall: repeatPct, app: repeatPct, web: repeatPct };
+  const pct = (num, den) => den > 0 ? Math.round(num / den * 1000) / 10 : 0;
+  agg.repeat_rate = {
+    overall: pct(ss.repeat_consultations,     ss.total_conversations),
+    app:     pct(ss.repeat_consultations_app, ss.total_conversations_app),
+    web:     pct(ss.repeat_consultations_web, ss.total_conversations_web),
+  };
   agg.astrologers = Object.values(agg.astrologers).sort((a,b) => a.name.localeCompare(b.name) || a.platform.localeCompare(b.platform));
   return agg;
 }
@@ -332,24 +340,45 @@ function sumKeys(block, keys, entryKey) {
 function renderKPIs(agg, dates) {
   const n = dates.length || 1;
   const ch = state.channel;
+  const ss = agg.stats_sum;
+
   const calls = ch==="app" ? agg.totals.app_calls : ch==="web" ? agg.totals.web_calls : agg.totals.app_calls + agg.totals.web_calls;
   const chats = ch==="app" ? agg.totals.app_chats : ch==="web" ? agg.totals.web_chats : agg.totals.app_chats + agg.totals.web_chats;
   const dur   = ch==="app" ? agg.duration.app : ch==="web" ? agg.duration.web : agg.duration.overall;
-  const repeat= agg.repeat_rate.overall;
+
+  // Platform-filtered Total Conversations
+  const totalConvs = ch==="app" ? ss.total_conversations_app
+                   : ch==="web" ? ss.total_conversations_web
+                   : ss.total_conversations || (calls + chats);
+  // Platform-filtered Total Users
+  const totalUsers = ch==="app" ? ss.total_users_app
+                   : ch==="web" ? ss.total_users_web
+                   : ss.total_users || 0;
+  // Platform-filtered Repeat Rate
+  const repeat     = ch==="app" ? agg.repeat_rate.app
+                   : ch==="web" ? agg.repeat_rate.web
+                   : agg.repeat_rate.overall;
+  const repeatConvs= ch==="app" ? ss.repeat_consultations_app
+                   : ch==="web" ? ss.repeat_consultations_web
+                   : ss.repeat_consultations;
+
   const installsNum = agg.installs || 0;
-  const totalConvs  = agg.stats_sum.total_conversations || (calls + chats);
-  const totalUsers  = agg.stats_sum.total_users || 0;
 
   const tiles = [
-    { label: "Total Conversations", value: fmt(totalConvs),  sub: `${fmt(Math.round(totalConvs/n))} / day` },
+    { label: "Total Conversations", value: fmt(totalConvs),  sub: `${fmt(totalUsers)} unique users`, sub2: `${fmt(Math.round(totalConvs/n))} / day` },
     { label: "Total Calls",         value: fmt(calls),       sub: `${fmt(Math.round(calls/n))} / day` },
     { label: "Total Chats",         value: fmt(chats),       sub: `${fmt(Math.round(chats/n))} / day` },
     { label: "Avg Call Duration",   value: fmtDuration(dur), sub: `${n} day${n>1?"s":""}` },
-    { label: "Repeat Rate",         value: fmtPct(repeat),   sub: `${fmt(agg.stats_sum.repeat_consultations)} / ${fmt(totalConvs)}` },
+    { label: "Repeat Rate",         value: fmtPct(repeat),   sub: `${fmt(repeatConvs)} / ${fmt(totalConvs)}` },
     { label: "App Installs",        value: fmt(installsNum), sub: `${fmt(Math.round(installsNum/n))} / day (overall)` },
   ];
   document.getElementById("kpi-grid").innerHTML = tiles.map(t =>
-    `<div class="kpi-tile"><span class="kpi-label">${t.label}</span><span class="kpi-value">${t.value}</span><span class="kpi-sub">${t.sub}</span></div>`
+    `<div class="kpi-tile">
+       <span class="kpi-label">${t.label}</span>
+       <span class="kpi-value">${t.value}</span>
+       <span class="kpi-sub">${t.sub}</span>
+       ${t.sub2 ? `<span class="kpi-sub kpi-sub-2">${t.sub2}</span>` : ""}
+     </div>`
   ).join("");
 }
 
