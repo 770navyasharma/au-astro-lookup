@@ -3,6 +3,7 @@ Google Drive bridge for the GitHub Action.
 
   python scripts/drive_sync.py secrets   # load Pinot/Yukti keys from Drive into the job env
   python scripts/drive_sync.py push      # merge docs/data/*.json into the Drive data file
+  python scripts/drive_sync.py plan      # work out which days are missing in Drive (auto catch-up)
 
 Needs env:
   GDRIVE_SA_KEY          service-account JSON key (GitHub secret, the only key kept there)
@@ -12,6 +13,7 @@ Needs env:
 Both Drive files are owned by Navya and shared ONLY with the service account,
 so storage counts to her account and nothing is public.
 """
+import datetime as dt
 import json
 import os
 import sys
@@ -83,9 +85,39 @@ def cmd_push(s: AuthorizedSession) -> None:
     print(f"Pushed {len(new)} day(s); Drive file now has {len(dates)} day(s), latest {dates[-1]}")
 
 
+FIRST_DATE = os.environ.get("FIRST_DATE", "2026-11-01")
+
+
+def ist_yesterday() -> str:
+    ist = dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=5, minutes=30)
+    return (ist.date() - dt.timedelta(days=1)).isoformat()
+
+
+def cmd_plan(s: AuthorizedSession) -> None:
+    """Find the first day missing in Drive, so the job fills every gap up to yesterday.
+    Empty Drive file -> start from FIRST_DATE (full backfill)."""
+    raw = download(s, os.environ["DRIVE_DATA_FILE_ID"])
+    store = json.loads(raw) if raw.strip() else {}
+    have = set((store.get("dates") or {}).keys())
+    end = dt.date.fromisoformat(ist_yesterday())
+    cur = dt.date.fromisoformat(FIRST_DATE)
+    start = None
+    while cur <= end:
+        if cur.isoformat() not in have:
+            start = cur.isoformat()
+            break
+        cur += dt.timedelta(days=1)
+    out = os.environ.get("GITHUB_OUTPUT")
+    lines = [f"start={start or ''}", f"end={end.isoformat()}"]
+    print("Missing from", start, "to", end) if start else print("Drive is up to date")
+    if out:
+        with open(out, "a", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
-    if cmd not in ("secrets", "push"):
+    if cmd not in ("secrets", "push", "plan"):
         sys.exit(__doc__)
     s = session()
-    {"secrets": cmd_secrets, "push": cmd_push}[cmd](s)
+    {"secrets": cmd_secrets, "push": cmd_push, "plan": cmd_plan}[cmd](s)
