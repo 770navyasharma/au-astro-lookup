@@ -4,12 +4,6 @@
 // Day-wise multi-select · Split · Full funnels · Categories · Light/Dark theme
 // =============================================================================
 
-const USERS = [
-  { username: "navya", hash: "a046d5f2b5191ab02a4715f9f1aabecc76d3de54df09a852621605b075165218" },
-  { username: "purav", hash: "1c7836ba5ac6d42477bb0d61c2ea26c956fc8578eb9b1fc58c9720bae7964a6f" },
-  { username: "guest", hash: "1a880046bfcc30d45b4d7aa9ff2df382b8ac138cec0192b34cb84883c5613912" },
-];
-
 const ENTRY_POINTS = {
   M:   { title: "Menu Bar",             channel: "app", note: "utm_medium=menu_screen_item" },
   B:   { title: "Bottom Nav",           channel: "app", note: "utm_medium=bottom_bar" },
@@ -104,51 +98,65 @@ function setTheme(t) {
 function toggleTheme() { setTheme(currentTheme() === "light" ? "dark" : "light"); }
 
 // =============================================================================
-// LOGIN
+// LOGIN — Google sign-in. Google checks the account; the data file in Drive is
+// shared only with allowed emails, so a wrong account simply gets no data.
+// Nothing secret lives in this file.
 // =============================================================================
-async function sha256(s) {
-  const buf = new TextEncoder().encode(s);
-  const hash = await crypto.subtle.digest("SHA-256", buf);
-  return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, "0")).join("");
-}
-function findUser(u) {
-  const name = (u || "").trim().toLowerCase();
-  return USERS.find(x => x.username.toLowerCase() === name) || null;
-}
-function showGate() {
+const CFG = window.ASTRO_CONFIG || {};
+const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
+let accessToken = null;
+let tokenClient = null;
+
+function showGate(msg) {
   document.getElementById("gate").classList.remove("hidden");
   document.getElementById("app").classList.add("hidden");
-  const u = document.getElementById("gate-user"); if (u) { u.value = ""; u.focus(); }
-  const p = document.getElementById("gate-pw"); if (p) p.value = "";
+  document.getElementById("gate-err").textContent = msg || "";
 }
-function showApp(username) {
+function showApp(email) {
   document.getElementById("gate").classList.add("hidden");
   document.getElementById("app").classList.remove("hidden");
   const chip = document.getElementById("user-chip");
-  if (chip) chip.textContent = username ? `Signed in as ${username}` : "";
+  if (chip) chip.textContent = email ? `Signed in as ${email}` : "";
 }
-document.getElementById("gate-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const rawU = document.getElementById("gate-user").value;
-  const rawP = document.getElementById("gate-pw").value;
-  const err = document.getElementById("gate-err");
-  err.textContent = "";
-  const user = findUser(rawU);
-  const h = await sha256((rawP || "").trim());
-  if (user && h === user.hash.toLowerCase()) {
-    try { sessionStorage.setItem("au_auth", "1"); sessionStorage.setItem("au_user", user.username); } catch {}
-    showApp(user.username);
-    await bootstrap();
-  } else {
-    err.textContent = "Wrong username or password.";
-  }
-});
+function initGoogle() {
+  if (!window.google || !google.accounts || !google.accounts.oauth2) return false;
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: CFG.GOOGLE_CLIENT_ID,
+    scope: DRIVE_SCOPE + " email",
+    callback: async (resp) => {
+      if (resp.error || !resp.access_token) { showGate("Sign-in cancelled or failed."); return; }
+      accessToken = resp.access_token;
+      let email = null;
+      try {
+        const r = await fetch("https://www.googleapis.com/oauth2/v3/userinfo",
+          { headers: { Authorization: `Bearer ${accessToken}` } });
+        if (r.ok) email = (await r.json()).email;
+      } catch {}
+      try {
+        state.store = await loadStore();
+      } catch (e) {
+        accessToken = null;
+        showGate(e.message);
+        return;
+      }
+      showApp(email);
+      await bootstrap();
+    },
+  });
+  return true;
+}
 
 window.addEventListener("DOMContentLoaded", () => {
+  const btn = document.getElementById("gate-google");
+  if (btn) btn.addEventListener("click", () => {
+    if (!tokenClient && !initGoogle()) { showGate("Google sign-in is still loading, try again."); return; }
+    tokenClient.requestAccessToken({ prompt: "" });
+  });
   const logout = document.getElementById("logout-btn");
   if (logout) logout.addEventListener("click", () => {
-    try { sessionStorage.removeItem("au_auth"); sessionStorage.removeItem("au_user"); } catch {}
-    showGate();
+    if (accessToken && window.google) google.accounts.oauth2.revoke(accessToken, () => {});
+    accessToken = null; state.store = null; state.cache.clear();
+    showGate("Signed out.");
   });
   const themeBtn = document.getElementById("theme-toggle");
   if (themeBtn) themeBtn.addEventListener("click", toggleTheme);
@@ -156,33 +164,25 @@ window.addEventListener("DOMContentLoaded", () => {
   if (icon) icon.textContent = currentTheme() === "light" ? "🌙" : "☀️";
 }, { once: true });
 
-try {
-  if (sessionStorage.getItem("au_auth") === "1") {
-    const saved = sessionStorage.getItem("au_user");
-    const user = findUser(saved);
-    if (user) {
-      showApp(user.username);
-      window.addEventListener("DOMContentLoaded", bootstrap, { once: true });
-    } else {
-      sessionStorage.removeItem("au_auth"); sessionStorage.removeItem("au_user");
-    }
-  }
-} catch {}
-
 // =============================================================================
 // DATA
 // =============================================================================
-async function loadIndex() {
-  const r = await fetch("data/index.json", { cache: "no-store" });
-  if (!r.ok) throw new Error("Could not load data/index.json");
+async function loadStore() {
+  const r = await fetch(
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(CFG.DRIVE_DATA_FILE_ID)}?alt=media&supportsAllDrives=true`,
+    { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
+  if (r.status === 403 || r.status === 404)
+    throw new Error("This Google account does not have access to the dashboard data.");
+  if (!r.ok) throw new Error(`Could not load data from Google Drive (${r.status}).`);
   return r.json();
 }
+async function loadIndex() {
+  const dates = Object.keys((state.store && state.store.dates) || {}).sort();
+  return { available_dates: dates, latest: dates[dates.length - 1] || null };
+}
 async function loadDate(date) {
-  if (state.cache.has(date)) return state.cache.get(date);
-  const r = await fetch(`data/${date}.json`, { cache: "no-store" });
-  if (!r.ok) throw new Error(`Could not load data/${date}.json`);
-  const d = await r.json();
-  state.cache.set(date, d);
+  const d = state.store && state.store.dates && state.store.dates[date];
+  if (!d) throw new Error(`No data for ${date}`);
   return d;
 }
 function fmtYMD(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }

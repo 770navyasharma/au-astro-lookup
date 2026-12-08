@@ -2,7 +2,8 @@
 
 Daily snapshot dashboard for the AI Astro Talk product at Amar Ujala.
 Pulls funnel metrics from Pinot and conversation data from Yukti, writes a JSON
-snapshot per day, and serves a static dashboard from GitHub Pages / Netlify.
+snapshot per day, and serves the static dashboard from GitHub Pages.
+No data and no passwords are stored in this repo: both live in Google Drive.
 
 ## What's new in v2
 
@@ -48,8 +49,9 @@ python scripts/daily_snapshot.py --date 2026-11-30
 python scripts/daily_snapshot.py --range 2026-11-01 2026-11-30
 ```
 
-`daily_snapshot.py` writes `docs/data/YYYY-MM-DD.json` and updates `docs/data/index.json`.
-The frontend (`docs/`) fetches those JSONs directly.
+`daily_snapshot.py` writes `docs/data/YYYY-MM-DD.json` locally (git-ignored). In CI,
+`scripts/drive_sync.py push` merges them into `astro-data.json` in Google Drive, and the
+frontend reads that file with the signed-in user's Google token.
 
 ## Data shape per snapshot
 
@@ -76,10 +78,16 @@ The frontend (`docs/`) fetches those JSONs directly.
 }
 ```
 
-## Login
+## Security & login
 
-The gate is client-side (SHA-256). Add or edit users in `docs/app.js` `USERS` array.
-Generate hashes with `docs/gen-pw-hash.html` opened locally.
+- **Login:** "Sign in with Google" (Google Identity Services). Only accounts that
+  `astro-data.json` is shared with can read data; Google enforces this, not the browser.
+- **Data:** `astro-data.json` in Navya's Drive, shared with allowed emails (Viewer) and the
+  service account (Editor). Never committed; `docs/data/` is git-ignored.
+- **Pinot / Yukti keys:** `astro-config.json` in Drive, shared only with the service account.
+  The Action loads it with `scripts/drive_sync.py secrets` and masks every value in logs.
+- **GitHub secrets:** only `GDRIVE_SA_KEY`, `DRIVE_CONFIG_FILE_ID`, `DRIVE_DATA_FILE_ID`.
+- **Public config:** `docs/config.js` holds the OAuth client ID and Drive file ID (not secrets).
 
 ## Known caveats
 

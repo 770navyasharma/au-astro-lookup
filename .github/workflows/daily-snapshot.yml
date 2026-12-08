@@ -19,12 +19,10 @@ on:
         default: ""
 
 permissions:
-  contents: write
-  pages: write
-  id-token: write
+  contents: read
 
 concurrency:
-  group: "pages"
+  group: "snapshot"
   cancel-in-progress: false
 
 jobs:
@@ -43,14 +41,13 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run snapshot
+      - name: Load Pinot/Yukti keys from Google Drive
         env:
-          PINOT_URL: ${{ secrets.PINOT_URL }}
-          PINOT_USER: ${{ secrets.PINOT_USER }}
-          PINOT_PASSWORD: ${{ secrets.PINOT_PASSWORD }}
-          YUKTI_BASE_URL: ${{ secrets.YUKTI_BASE_URL }}
-          YUKTI_USERNAME: ${{ secrets.YUKTI_USERNAME }}
-          YUKTI_PASSWORD: ${{ secrets.YUKTI_PASSWORD }}
+          GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}
+          DRIVE_CONFIG_FILE_ID: ${{ secrets.DRIVE_CONFIG_FILE_ID }}
+        run: python scripts/drive_sync.py secrets
+
+      - name: Run snapshot
         run: |
           if [ -n "${{ inputs.backfill_from }}" ] && [ -n "${{ inputs.backfill_to }}" ]; then
             python scripts/daily_snapshot.py --range "${{ inputs.backfill_from }}" "${{ inputs.backfill_to }}"
@@ -60,39 +57,10 @@ jobs:
             python scripts/daily_snapshot.py
           fi
 
-      - name: Commit snapshot
+      - name: Save snapshots to Google Drive
+        env:
+          GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}
+          DRIVE_DATA_FILE_ID: ${{ secrets.DRIVE_DATA_FILE_ID }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/data/
-          if git diff --staged --quiet; then
-            echo "No new data to commit."
-            exit 0
-          fi
-          git commit -m "data: $(date -u +'%Y-%m-%d %H:%M UTC') snapshot"
-          for attempt in 1 2 3 4 5; do
-            git fetch origin master
-            if git rebase origin/master; then
-              if git push origin HEAD:master; then
-                echo "Pushed successfully on attempt $attempt"
-                exit 0
-              fi
-            else
-              git rebase --abort || true
-            fi
-            echo "Push failed on attempt $attempt, waiting $((attempt * 3))s..."
-            sleep $((attempt * 3))
-          done
-          echo "Push failed after 5 attempts"
-          exit 1
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: docs
-
-      - name: Deploy to Pages
-        uses: actions/deploy-pages@v4
+          python scripts/drive_sync.py push
+          rm -rf docs/data

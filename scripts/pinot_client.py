@@ -5,8 +5,8 @@ import json
 import requests
 from requests.auth import HTTPBasicAuth
 
-PINOT_URL = os.environ.get("PINOT_URL", "http://46.62.191.123:9000/sql")
-PINOT_USER = os.environ.get("PINOT_USER", "analyst")
+PINOT_URL = os.environ.get("PINOT_URL", "")
+PINOT_USER = os.environ.get("PINOT_USER", "")
 PINOT_PASSWORD = os.environ.get("PINOT_PASSWORD", "")
 
 

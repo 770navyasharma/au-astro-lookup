@@ -9,3 +9,6 @@ env/
 .vscode/
 .idea/
 *.swp
+
+# Dashboard data lives in Google Drive, never in git
+docs/data/
