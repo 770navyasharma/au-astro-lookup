@@ -365,7 +365,9 @@ DIGEST_SYSTEM = (
     "what people talk about, how they talk (calls vs chats, length, language), what goes wrong, "
     "and who the users seem to be. Use numbers. Gender and age are estimates from what users said, "
     "with a large unknown share: say so when you use them. Never include names, phone numbers, "
-    "places, dates of birth or any detail that could identify a person. Plain English, no hype."
+    "places, dates of birth or any detail that could identify a person. Plain English, no hype. "
+    "Conversations where the user said nothing are counted separately: mention their share once, "
+    "under 'How they talk', and work out every other percentage over the real conversations only."
 )
 DIGEST_SCHEMA = {
     "type": "object",
@@ -391,9 +393,15 @@ def compact_stats(blocks: list, channel: str = "all") -> dict:
                                  "user_turns": 0, "negative": 0, "with_issue": 0})
     facet = defaultdict(lambda: defaultdict(int))
     issue_topic = defaultdict(lambda: defaultdict(int))
+    empty = {"calls": 0, "chats": 0}
     for b in blocks:
         for r in b.get("rows", []):
             if channel != "all" and r["platform"] != channel:
+                continue
+            if r["topic"] == "no_content":
+                # the user never said anything: count it, but keep it out of the
+                # topic, language, gender and age read-outs, where it only adds "unknown"
+                empty["calls" if r["type"] == "call" else "chats"] += r["count"]
                 continue
             t = topic[tm.get(r["topic"], r["topic"])]
             t["conversations"] += r["count"]
@@ -407,6 +415,8 @@ def compact_stats(blocks: list, channel: str = "all") -> dict:
         for f in b.get("facets", []):
             if channel != "all" and f["platform"] != channel:
                 continue
+            if f["topic"] == "no_content":
+                continue
             key = im.get(f["key"], f["key"]) if f["kind"] == "issue" else f["key"]
             facet[f"{f['kind']}|{f['type']}"][key] += f["count"]
             if f["kind"] == "issue":
@@ -418,7 +428,10 @@ def compact_stats(blocks: list, channel: str = "all") -> dict:
                          "avg_user_turns": round(v["user_turns"] / v["conversations"], 1) if v["conversations"] else None,
                          "negative_pct": round(100 * v["negative"] / v["conversations"], 1) if v["conversations"] else None,
                          "with_issue_pct": round(100 * v["with_issue"] / v["conversations"], 1) if v["conversations"] else None}
-    return {"channel": channel, "topics": out_topics,
+    return {"channel": channel,
+            "empty_conversations_user_said_nothing": empty,
+            "note": "topics and facets cover only conversations where the user actually asked something",
+            "topics": out_topics,
             "facets_by_kind_and_type": {k: dict(v) for k, v in facet.items()},
             "issues_by_topic": {k: dict(v) for k, v in issue_topic.items()}}
 
