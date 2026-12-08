@@ -28,6 +28,10 @@ concurrency:
 jobs:
   snapshot:
     runs-on: ubuntu-latest
+    env:
+      # Snapshots are written to the runner's temp folder, OUTSIDE the repo.
+      # This job has read-only repo permission and no commit/push step.
+      SNAPSHOT_DIR: ${{ runner.temp }}/snapshots
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -76,4 +80,4 @@ jobs:
           DRIVE_DATA_FILE_ID: ${{ secrets.DRIVE_DATA_FILE_ID }}
         run: |
           python scripts/drive_sync.py push
-          rm -rf docs/data
+          rm -rf "$SNAPSHOT_DIR"
