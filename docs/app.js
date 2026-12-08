@@ -1,7 +1,7 @@
 // =============================================================================
 // AI Astro Lookup Dashboard — v2.4 (tabbed)
 // Range / Day / Month views · tabs · KPI tiles · 10-stage ranking ·
-// Day-wise multi-select · Split · Full funnels · Light/Dark theme
+// Day-wise multi-select · Split · Full funnels · Topics · Light/Dark theme
 // =============================================================================
 
 const ENTRY_POINTS = {
@@ -326,7 +326,7 @@ function aggregateSnaps(snaps) {
 function fmt(n) { if (n==null||isNaN(n)) return "—"; return Number(n).toLocaleString("en-IN"); }
 function fmtDuration(sec) {
   if (!sec || sec===0) return "—";
-  const m=Math.floor(sec/60), s=Math.round(sec%60);
+  const t=Math.round(sec), m=Math.floor(t/60), s=t%60;
   return m===0 ? `${s}<small>s</small>` : `${m}<small>m ${s}s</small>`;
 }
 function fmtPct(n) { if (n==null||isNaN(n)) return "—"; return `${Number(n).toFixed(1)}%`; }
@@ -642,6 +642,139 @@ function renderDaily(dates, snaps) {
 }
 
 // =============================================================================
+// TOPICS (Claude-tagged from conversation content)
+// =============================================================================
+function topicRowsFor(snap) {
+  const t = snap && snap.topics;
+  if (!t) return [];
+  // Channel filter only: the table already splits by astrologer
+  return (t.rows || []).filter(r => state.channel === "all" || r.platform === state.channel);
+}
+function renderTopics(dates, snaps) {
+  const labels = {};
+  let total = 0, untagged = 0, daysTagged = 0, model = "";
+  const byTopic = {}, byTopicCh = { app: {}, web: {} }, byAstro = {}, astroTotals = {}, chTotals = { app: 0, web: 0 };
+  const dur = {};
+  for (const snap of snaps) {
+    if (!snap.topics) continue;
+    daysTagged++;
+    Object.assign(labels, snap.topics.labels || {});
+    model = snap.topics.model || model;
+    untagged += snap.topics.untagged || 0;
+    for (const r of topicRowsFor(snap)) {
+      total += r.count;
+      byTopic[r.topic] = (byTopic[r.topic] || 0) + r.count;
+      if (byTopicCh[r.platform]) { byTopicCh[r.platform][r.topic] = (byTopicCh[r.platform][r.topic] || 0) + r.count; chTotals[r.platform] += r.count; }
+      byAstro[r.astrologer] = byAstro[r.astrologer] || {};
+      byAstro[r.astrologer][r.topic] = (byAstro[r.astrologer][r.topic] || 0) + r.count;
+      astroTotals[r.astrologer] = (astroTotals[r.astrologer] || 0) + r.count;
+      if (r.type === "call") { dur[r.topic] = dur[r.topic] || [0, 0]; dur[r.topic][0] += r.dur_total || 0; dur[r.topic][1] += r.dur_count || 0; }
+    }
+  }
+  const tag = document.getElementById("range-tag-topics");
+  if (tag) tag.textContent = dates.length ? `${dates[0]} → ${dates[dates.length-1]}` : "";
+  const caveat = document.getElementById("topics-caveat");
+  const insight = document.getElementById("topic-insight");
+  const label = k => labels[k] || k;
+  destroyChart("topics"); destroyChart("topic-trend");
+  if (!daysTagged || !total) {
+    caveat.textContent = "No topic tags for these days yet. They appear after the daily job runs with an Anthropic API key in astro-config.json.";
+    insight.textContent = "";
+    document.getElementById("topic-thead-row").innerHTML = "";
+    document.getElementById("topic-tbody").innerHTML = "";
+    return;
+  }
+  // "No real question" is shown in the caveat, not ranked with real topics
+  const noContent = byTopic.no_content || 0;
+  const real = total - noContent;
+  const ranked = Object.entries(byTopic).filter(([k]) => k !== "no_content").sort((a, b) => b[1] - a[1]);
+  const pct = (n, d) => d ? (100 * n / d) : 0;
+
+  caveat.textContent = `${fmt(total)} conversations tagged on ${daysTagged} of ${dates.length} day(s) by ${model}. ` +
+    `${fmt(noContent)} (${fmtPct(pct(noContent, total))}) had no real question and are left out of the shares.` +
+    (untagged ? ` ${fmt(untagged)} could not be tagged.` : "");
+
+  // Callouts: top topic, and the biggest mover between the first and second half of the range
+  const parts = [];
+  if (ranked.length) parts.push(`<strong>${escapeHtml(label(ranked[0][0]))}</strong> is the top topic at ${fmtPct(pct(ranked[0][1], real))} of conversations.`);
+  const tagged = snaps.filter(s => s.topics);
+  if (tagged.length >= 4) {
+    const half = Math.floor(tagged.length / 2);
+    const share = list => { const c = {}; let t = 0; for (const s of list) for (const r of topicRowsFor(s)) { if (r.topic === "no_content") continue; c[r.topic] = (c[r.topic] || 0) + r.count; t += r.count; } return { c, t }; };
+    const A = share(tagged.slice(0, half)), B = share(tagged.slice(half));
+    let best = null;
+    for (const [k] of ranked) {
+      const d = pct(B.c[k] || 0, B.t) - pct(A.c[k] || 0, A.t);
+      if (!best || Math.abs(d) > Math.abs(best.d)) best = { k, d, a: pct(A.c[k] || 0, A.t), b: pct(B.c[k] || 0, B.t) };
+    }
+    if (best && Math.abs(best.d) >= 2) parts.push(`<strong>${escapeHtml(label(best.k))}</strong> ${best.d > 0 ? "rose" : "fell"} from ${fmtPct(best.a)} to ${fmtPct(best.b)} between the first and second half of this range.`);
+  }
+  if (state.channel === "all" && chTotals.app && chTotals.web && ranked.length) {
+    let gap = null;
+    for (const [k] of ranked.slice(0, 6)) {
+      const d = pct(byTopicCh.app[k] || 0, chTotals.app) - pct(byTopicCh.web[k] || 0, chTotals.web);
+      if (!gap || Math.abs(d) > Math.abs(gap.d)) gap = { k, d };
+    }
+    if (gap && Math.abs(gap.d) >= 3) parts.push(`<strong>${escapeHtml(label(gap.k))}</strong> is ${Math.abs(gap.d).toFixed(1)} points more common on ${gap.d > 0 ? "App" : "Web"}.`);
+  }
+  insight.innerHTML = parts.join(" ");
+
+  // Share bar
+  const canvas = document.getElementById("chart-topics");
+  if (canvas) state.charts.topics = new Chart(canvas, {
+    type: "bar",
+    data: { labels: ranked.map(([k]) => label(k)), datasets: [{ label: "Share", data: ranked.map(([, v]) => +pct(v, real).toFixed(1)), backgroundColor: "#6B4EFF", borderRadius: 4 }] },
+    options: { indexAxis: "y", responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { ...tooltipCfg(), callbacks: { label: c => `${c.raw}% · ${fmt(ranked[c.dataIndex][1])} conversations` } } },
+      scales: {
+        x: { beginAtZero: true, grid: { color: cssVar("--grid") }, ticks: { callback: v => v + "%", font: { family: "JetBrains Mono", size: 11 }, color: cssVar("--muted") } },
+        y: { grid: { display: false }, ticks: { font: { family: "Inter", size: 12, weight: "500" }, color: cssVar("--ink") } },
+      } },
+  });
+
+  // Daily share trend, top 6
+  const top = ranked.slice(0, 6).map(([k]) => k);
+  const datasets = top.map((k, i) => ({
+    label: label(k),
+    data: snaps.map(s => {
+      if (!s.topics) return null;
+      let c = 0, t = 0;
+      for (const r of topicRowsFor(s)) { if (r.topic === "no_content") continue; t += r.count; if (r.topic === k) c += r.count; }
+      return t ? +pct(c, t).toFixed(1) : null;
+    }),
+    borderColor: STAGE_PALETTE[i % STAGE_PALETTE.length], backgroundColor: STAGE_PALETTE[i % STAGE_PALETTE.length] + "22",
+    tension: 0.35, borderWidth: 2, pointRadius: 3, pointHoverRadius: 6, spanGaps: true,
+  }));
+  const tc = document.getElementById("chart-topic-trend");
+  if (tc) state.charts["topic-trend"] = new Chart(tc, {
+    type: "line", data: { labels: dates, datasets },
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+      plugins: { legend: { position: "top", align: "end", labels: { font: { family: "Inter", size: 11 }, usePointStyle: true, boxWidth: 8, padding: 10 } },
+        tooltip: { ...tooltipCfg(), callbacks: { label: c => `${c.dataset.label}: ${c.raw}%` } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { family: "JetBrains Mono", size: 11 }, color: cssVar("--muted"), maxRotation: 35 } },
+        y: { beginAtZero: true, grid: { color: cssVar("--grid") }, ticks: { callback: v => v + "%", font: { family: "JetBrains Mono", size: 11 }, color: cssVar("--muted") } },
+      } },
+  });
+
+  // Table: topic × (overall, app, web, avg call, each astrologer)
+  const astros = Object.keys(astroTotals).sort((a, b) => astroTotals[b] - astroTotals[a]);
+  const showCh = state.channel === "all";
+  const realOf = (counts, tot) => tot - (counts.no_content || 0);
+  document.getElementById("topic-thead-row").innerHTML =
+    `<th>Topic</th><th class="num">Conversations</th><th class="num">Share</th>` +
+    (showCh ? `<th class="num">App</th><th class="num">Web</th>` : "") +
+    `<th class="num">Avg call</th>` + astros.map(a => `<th class="num">${escapeHtml(a)}</th>`).join("");
+  document.getElementById("topic-tbody").innerHTML = ranked.map(([k, v]) => {
+    const d = dur[k];
+    return `<tr><td>${escapeHtml(label(k))}</td><td class="num">${fmt(v)}</td><td class="num">${fmtPct(pct(v, real))}</td>` +
+      (showCh ? `<td class="num">${fmtPct(pct(byTopicCh.app[k] || 0, realOf(byTopicCh.app, chTotals.app)))}</td><td class="num">${fmtPct(pct(byTopicCh.web[k] || 0, realOf(byTopicCh.web, chTotals.web)))}</td>` : "") +
+      `<td class="num">${d && d[1] ? fmtDuration(d[0] / d[1]) : "—"}</td>` +
+      astros.map(a => `<td class="num">${fmtPct(pct(byAstro[a][k] || 0, realOf(byAstro[a], astroTotals[a])))}</td>`).join("") + `</tr>`;
+  }).join("");
+}
+
+// =============================================================================
 // FULL EP FUNNELS (ep-deep tab)
 // =============================================================================
 function renderEntryPointControls() {
@@ -758,6 +891,7 @@ function rerenderAll() {
   renderDailyChooser();
   renderDaily(state.lastDates, state.lastSnaps);
   renderEntryFunnels(agg);
+  renderTopics(state.lastDates, state.lastSnaps);
   renderMeta(state.lastDates[0]||"", state.lastDates[state.lastDates.length-1]||"", state.lastSnaps);
 }
 

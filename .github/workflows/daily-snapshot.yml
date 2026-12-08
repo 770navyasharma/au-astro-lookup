@@ -49,7 +49,7 @@ jobs:
         # This job has read-only repo permission and no commit/push step.
         run: echo "SNAPSHOT_DIR=$RUNNER_TEMP/snapshots" >> "$GITHUB_ENV"
 
-      - name: Load Pinot/Yukti keys from Google Drive
+      - name: Load Pinot/Yukti/Anthropic keys from Google Drive
         env:
           GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}
           DRIVE_CONFIG_FILE_ID: ${{ secrets.DRIVE_CONFIG_FILE_ID }}
@@ -81,6 +81,10 @@ jobs:
           FROM="${{ inputs.yukti_refresh_from }}"
           [ -z "$FROM" ] && FROM="${{ steps.plan.outputs.refresh_from }}"
           python scripts/daily_snapshot.py --yukti-refresh "$FROM" "${{ steps.plan.outputs.end }}"
+
+      - name: Tag conversation topics for days that don't have them yet
+        # Skips itself when ANTHROPIC_API_KEY is not in astro-config.json.
+        run: python scripts/daily_snapshot.py --topics-dates "${{ steps.plan.outputs.topics_dates }}"
 
       - name: Save snapshots to Google Drive
         env:

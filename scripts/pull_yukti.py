@@ -91,8 +91,11 @@ def _fetch_stats_only(session: requests.Session, date: str, platform: str) -> di
         return {}
 
 
-def fetch_yukti_day(date: str) -> dict:
+def fetch_yukti_day(date: str, collect: bool = False) -> dict:
+    """collect=True also returns "_convs": one small record per conversation (for topic
+    tagging). The caller must drop it before saving; it holds conversation text."""
     session = _session()
+    convs_out = []
 
     # --- Page 1: stats block + pagination info + first batch ---
     first = _fetch(session, 1, date)
@@ -146,6 +149,16 @@ def fetch_yukti_day(date: str) -> dict:
 
             if plat not in ("app", "web"):
                 continue
+
+            if collect:
+                from topic_tagger import conversation_text
+                convs_out.append({
+                    "text": conversation_text(c),
+                    "platform": plat,
+                    "astrologer": name,
+                    "type": ctype or "unknown",
+                    "duration": int(duration or 0),
+                })
 
             row = per_astro[(name, plat)]
             if ctype == "call":
@@ -254,7 +267,7 @@ def fetch_yukti_day(date: str) -> dict:
           f"| web {stats['total_conversations_web']}c/{stats['total_users_web']}u/{stats['repeat_percentage_web']}%r "
           f"| paginated {totals['overall_convs']} across {total_pages} pages, {len(astrologers)} rows")
 
-    return {
+    out = {
         "stats": stats,
         "astrologers": astrologers,
         "avg_duration": avg_duration,
@@ -266,6 +279,9 @@ def fetch_yukti_day(date: str) -> dict:
         "api_total_count": api_total_count,
         "hide_test": HIDE_TEST,
     }
+    if collect:
+        out["_convs"] = convs_out
+    return out
 
 
 if __name__ == "__main__":

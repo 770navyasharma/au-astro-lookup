@@ -3,8 +3,9 @@ Google Drive bridge for the GitHub Action.
 
   python scripts/drive_sync.py secrets   # load Pinot/Yukti keys from Drive into the job env
   python scripts/drive_sync.py push      # merge docs/data/*.json into the Drive data file
-  python scripts/drive_sync.py plan      # work out which days are missing in Drive (auto catch-up)
-                                         # and from which day to re-pull Yukti (last 30 days)
+  python scripts/drive_sync.py plan      # work out which days are missing in Drive (auto catch-up),
+                                         # from which day to re-pull Yukti (last 30 days),
+                                         # and which days still need topic tags
 
 Needs env:
   GDRIVE_SA_KEY          service-account JSON key (GitHub secret, the only key kept there)
@@ -120,7 +121,12 @@ def cmd_plan(s: AuthorizedSession) -> None:
     # Yukti numbers for recent days keep changing (repeat rate), so re-pull the last 30.
     refresh_days = int(os.environ.get("YUKTI_REFRESH_DAYS", "30"))
     refresh_from = max(dt.date.fromisoformat(FIRST_DATE), end - dt.timedelta(days=refresh_days - 1))
-    lines = [f"start={start or ''}", f"end={end.isoformat()}", f"refresh_from={refresh_from.isoformat()}"]
+    # Days already in Drive that have no topic tags yet (first run back-fills from FIRST_DATE).
+    dates = store.get("dates") or {}
+    topics_dates = sorted(d for d, snap in dates.items() if d >= FIRST_DATE and "topics" not in snap)
+    lines = [f"start={start or ''}", f"end={end.isoformat()}", f"refresh_from={refresh_from.isoformat()}",
+             f"topics_dates={','.join(topics_dates)}"]
+    print(f"{len(topics_dates)} day(s) in Drive without topic tags")
     print("Missing from", start, "to", end) if start else print("Drive is up to date")
     if out:
         with open(out, "a", encoding="utf-8") as f:

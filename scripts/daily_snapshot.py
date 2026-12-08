@@ -10,6 +10,7 @@ Usage:
     python scripts/daily_snapshot.py --date 2026-11-17  # specific date
     python scripts/daily_snapshot.py --range 2026-11-01 2026-11-17   # backfill range
     python scripts/daily_snapshot.py --yukti-refresh 2026-11-08 2026-12-07  # re-pull Yukti only
+    python scripts/daily_snapshot.py --topics-dates 2026-11-01,2026-11-02      # tag topics only
 
 Why --yukti-refresh: Yukti's repeat_consultations for a day keeps rising after the
 day ends (a user who comes back later turns their earlier chat into a "repeat").
@@ -31,6 +32,7 @@ sys.path.insert(0, str(HERE))
 from pinot_client import run_query, PinotError  # noqa: E402
 from pinot_queries import build_queries  # noqa: E402
 from pull_yukti import fetch_yukti_day, YuktiError  # noqa: E402
+import topic_tagger  # noqa: E402
 
 ROOT = HERE.parent
 # Temp folder only. In CI this is outside the repo (runner temp), so it can never be committed.
@@ -66,10 +68,10 @@ def run_pinot_for_date(date: str) -> dict:
     return {"results": results, "errors": errors}
 
 
-def run_yukti_for_date(date: str) -> dict:
+def run_yukti_for_date(date: str, collect: bool = False) -> dict:
     """Pull Yukti astrologer+platform table and duration metrics for a date."""
     try:
-        data = fetch_yukti_day(date)
+        data = fetch_yukti_day(date, collect=collect)
         print(f"  ✓ yukti: {len(data.get('astrologers', []))} astrologer rows")
         return {"data": data, "error": None}
     except YuktiError as e:
@@ -86,9 +88,10 @@ def snapshot(date: str) -> dict:
     print("Pinot:")
     pinot = run_pinot_for_date(date)
     print("Yukti:")
-    yukti = run_yukti_for_date(date)
+    yukti = run_yukti_for_date(date, collect=topic_tagger.enabled())
+    convs = yukti["data"].pop("_convs", None) if yukti["data"] else None
 
-    return {
+    snap = {
         "date": date,
         "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(),
         "pinot": pinot["results"],
@@ -96,6 +99,30 @@ def snapshot(date: str) -> dict:
         "yukti": yukti["data"],
         "yukti_error": yukti["error"],
     }
+    topics = topics_for(convs)
+    if topics:
+        snap["topics"] = topics
+    return snap
+
+
+def topics_for(convs) -> dict:
+    """Tag a day's conversations. Returns None (so the day is retried next run)
+    when tagging is off, or when most of the day could not be tagged."""
+    if convs is None or not topic_tagger.enabled():
+        return None
+    block = topic_tagger.topics_block(convs)
+    if block["total"] and block["untagged"] > block["total"] * 0.2:
+        print(f"  topics: too many untagged ({block['untagged']}/{block['total']}), will retry next run")
+        return None
+    return block
+
+
+def topics_only(date: str) -> dict:
+    """Partial snapshot with only the topics block (for days already in Drive)."""
+    print(f"\n=== Topics for {date} ===")
+    yukti = run_yukti_for_date(date, collect=True)
+    convs = yukti["data"].get("_convs") if yukti["data"] else None
+    return topics_for(convs)
 
 
 def yukti_only(date: str) -> dict:
@@ -113,6 +140,11 @@ def yukti_only(date: str) -> dict:
 def save_snapshot(snap: dict) -> Path:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     p = DATA_DIR / f"{snap['date']}.json"
+    if snap.get("partial") and p.exists():
+        # e.g. a Yukti refresh and a topics pass for the same day: keep both
+        old = json.loads(p.read_text(encoding="utf-8"))
+        old.update({k: v for k, v in snap.items() if k != "partial"})
+        snap = old
     with open(p, "w", encoding="utf-8") as f:
         json.dump(snap, f, indent=2, ensure_ascii=False)
     print(f"Saved: {p}")
@@ -148,7 +180,22 @@ def main():
     ap.add_argument("--range", nargs=2, metavar=("START", "END"), help="Backfill range YYYY-MM-DD YYYY-MM-DD")
     ap.add_argument("--yukti-refresh", nargs=2, metavar=("START", "END"),
                     help="Re-pull only Yukti for a range (days that already have a full snapshot are kept)")
+    ap.add_argument("--topics-dates", help="Comma-separated days to tag topics for (days in Drive without topics)")
     args = ap.parse_args()
+
+    if args.topics_dates is not None:
+        if not topic_tagger.enabled():
+            print("ANTHROPIC_API_KEY not set: skipping topic tagging.")
+            return
+        for d in [x for x in args.topics_dates.split(",") if x]:
+            p = DATA_DIR / f"{d}.json"
+            if p.exists() and "topics" in json.loads(p.read_text(encoding="utf-8")):
+                continue  # tagged in this run's full snapshot
+            block = topics_only(d)
+            if block:
+                save_snapshot({"date": d, "partial": True, "topics": block})
+        rebuild_index()
+        return
 
     if args.yukti_refresh:
         for d in daterange(*args.yukti_refresh):

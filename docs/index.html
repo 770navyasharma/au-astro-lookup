@@ -36,7 +36,7 @@
   <header class="main-header">
     <div class="header-left">
       <h1>AI Astro Lookup</h1>
-      <p class="sub">Funnel · entry-points · duration · installs · App + Web</p>
+      <p class="sub">Funnel · entry-points · duration · installs · topics · App + Web</p>
     </div>
     <div class="header-right">
       <button type="button" id="theme-toggle" class="theme-toggle" title="Toggle light/dark">
@@ -91,6 +91,7 @@
     <button class="dash-tab" data-tab="ranking">Funnel Ranking</button>
     <button class="dash-tab" data-tab="trends">Day-wise Trends</button>
     <button class="dash-tab" data-tab="ep-deep">Entry Points</button>
+    <button class="dash-tab" data-tab="topics">Topics</button>
   </nav>
 
   <!-- ============ TAB: OVERVIEW ============ -->
@@ -169,8 +170,36 @@
     </section>
   </section>
 
+  <!-- ============ TAB: TOPICS ============ -->
+  <section class="tab-panel hidden" data-tab="topics">
+    <section class="module" id="mod-topics">
+      <h2>What Users Ask About</h2>
+      <p class="mod-sub">Each conversation tagged by Claude from what the user actually asked · <span class="range-tag" id="range-tag-topics"></span></p>
+      <p class="topic-insight" id="topic-insight"></p>
+      <div class="chart-wrap"><canvas id="chart-topics"></canvas></div>
+      <p class="caveat" id="topics-caveat"></p>
+    </section>
+
+    <section class="module" id="mod-topic-trend">
+      <h2>Topic Trend</h2>
+      <p class="mod-sub">Daily share of conversations for the top 6 topics.</p>
+      <div class="chart-wrap tall"><canvas id="chart-topic-trend"></canvas></div>
+    </section>
+
+    <section class="module" id="mod-topic-table">
+      <h2>Topics by Platform & Astrologer</h2>
+      <p class="mod-sub">Share of each column's conversations. Avg call is the mean duration of calls on that topic.</p>
+      <div class="table-wrap">
+        <table id="topic-table">
+          <thead><tr id="topic-thead-row"></tr></thead>
+          <tbody id="topic-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </section>
+
   <footer class="main-footer">
-    <p>Daily snapshot at 02:00 IST · Pinot (funnel, installs) + Yukti (conversations, repeat) · <a href="#" id="raw-link">raw JSON</a> · <a href="queries.md">queries reference</a></p>
+    <p>Daily snapshot at 02:00 IST · Pinot (funnel, installs) + Yukti (conversations, repeat) · Claude (topics) · <a href="#" id="raw-link">raw JSON</a> · <a href="queries.md">queries reference</a></p>
   </footer>
 </div>
 
