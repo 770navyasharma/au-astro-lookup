@@ -84,7 +84,12 @@ frontend reads that file with the signed-in user's Google token.
   `astro-data.json` is shared with can read data; Google enforces this, not the browser.
 - **Data:** `astro-data.json` in Navya's Drive, shared with allowed emails (Viewer) and the
   service account (Editor). Never committed; `docs/data/` is git-ignored.
-- **Pinot / Yukti keys:** `astro-config.json` in Drive, shared only with the service account.
+- **Pinot / Yukti / Anthropic keys:** `astro-config.json` in Drive, shared only with the service account.
+  Conversation Analyser needs `ANTHROPIC_API_KEY` (optional `TOPIC_MODEL`, `DIGEST_MODEL`).
+  Alert emails need `ALERT_SMTP_USER`, `ALERT_SMTP_PASSWORD` (e.g. a Gmail app password) and `ALERT_EMAIL_TO`.
+- **Conversation Analyser:** the hourly `Live Conversation Analysis` workflow labels each new Yukti chat once
+  (topic, issues, mood, language, estimated gender/age) and saves only counts plus AI read-outs to Drive.
+  No conversation text, names, phone numbers or ids are stored.
   The Action loads it with `scripts/drive_sync.py secrets` and masks every value in logs.
 - **GitHub secrets:** only `GDRIVE_SA_KEY`, `DRIVE_CONFIG_FILE_ID`, `DRIVE_DATA_FILE_ID`.
 - **Public config:** `docs/config.js` holds the OAuth client ID and Drive file ID (not secrets).

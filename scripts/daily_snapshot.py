@@ -10,7 +10,7 @@ Usage:
     python scripts/daily_snapshot.py --date 2026-11-17  # specific date
     python scripts/daily_snapshot.py --range 2026-11-01 2026-11-17   # backfill range
     python scripts/daily_snapshot.py --yukti-refresh 2026-11-08 2026-12-07  # re-pull Yukti only
-    python scripts/daily_snapshot.py --topics-dates 2026-11-01,2026-11-02      # tag topics only
+    python scripts/daily_snapshot.py --analysis-dates 2026-11-01,2026-11-02    # conversation analysis only
 
 Why --yukti-refresh: Yukti's repeat_consultations for a day keeps rising after the
 day ends (a user who comes back later turns their earlier chat into a "repeat").
@@ -32,7 +32,7 @@ sys.path.insert(0, str(HERE))
 from pinot_client import run_query, PinotError  # noqa: E402
 from pinot_queries import build_queries  # noqa: E402
 from pull_yukti import fetch_yukti_day, YuktiError  # noqa: E402
-import topic_tagger  # noqa: E402
+import analyser  # noqa: E402
 
 ROOT = HERE.parent
 # Temp folder only. In CI this is outside the repo (runner temp), so it can never be committed.
@@ -88,7 +88,7 @@ def snapshot(date: str) -> dict:
     print("Pinot:")
     pinot = run_pinot_for_date(date)
     print("Yukti:")
-    yukti = run_yukti_for_date(date, collect=topic_tagger.enabled())
+    yukti = run_yukti_for_date(date, collect=analyser.enabled())
     convs = yukti["data"].pop("_convs", None) if yukti["data"] else None
 
     snap = {
@@ -99,30 +99,30 @@ def snapshot(date: str) -> dict:
         "yukti": yukti["data"],
         "yukti_error": yukti["error"],
     }
-    topics = topics_for(convs)
-    if topics:
-        snap["topics"] = topics
+    analysis = analysis_for(convs, date)
+    if analysis:
+        snap["analysis"] = analysis
     return snap
 
 
-def topics_for(convs) -> dict:
-    """Tag a day's conversations. Returns None (so the day is retried next run)
-    when tagging is off, or when most of the day could not be tagged."""
-    if convs is None or not topic_tagger.enabled():
+def analysis_for(convs, date: str) -> dict:
+    """Analyse a day's conversations. Returns None (so the day is retried next run)
+    when the analyser is off, or when most of the day could not be labelled."""
+    if convs is None or not analyser.enabled():
         return None
-    block = topic_tagger.topics_block(convs)
+    block = analyser.analyse_day(convs, date)
     if block["total"] and block["untagged"] > block["total"] * 0.2:
-        print(f"  topics: too many untagged ({block['untagged']}/{block['total']}), will retry next run")
+        print(f"  analysis: too many unlabelled ({block['untagged']}/{block['total']}), will retry next run")
         return None
     return block
 
 
-def topics_only(date: str) -> dict:
-    """Partial snapshot with only the topics block (for days already in Drive)."""
-    print(f"\n=== Topics for {date} ===")
+def analysis_only(date: str) -> dict:
+    """Analysis block alone, for days already in Drive."""
+    print(f"\n=== Conversation analysis for {date} ===")
     yukti = run_yukti_for_date(date, collect=True)
     convs = yukti["data"].get("_convs") if yukti["data"] else None
-    return topics_for(convs)
+    return analysis_for(convs, date)
 
 
 def yukti_only(date: str) -> dict:
@@ -180,20 +180,20 @@ def main():
     ap.add_argument("--range", nargs=2, metavar=("START", "END"), help="Backfill range YYYY-MM-DD YYYY-MM-DD")
     ap.add_argument("--yukti-refresh", nargs=2, metavar=("START", "END"),
                     help="Re-pull only Yukti for a range (days that already have a full snapshot are kept)")
-    ap.add_argument("--topics-dates", help="Comma-separated days to tag topics for (days in Drive without topics)")
+    ap.add_argument("--analysis-dates", help="Comma-separated days to analyse (days in Drive without analysis)")
     args = ap.parse_args()
 
-    if args.topics_dates is not None:
-        if not topic_tagger.enabled():
-            print("ANTHROPIC_API_KEY not set: skipping topic tagging.")
+    if args.analysis_dates is not None:
+        if not analyser.enabled():
+            print("ANTHROPIC_API_KEY not set: skipping conversation analysis.")
             return
-        for d in [x for x in args.topics_dates.split(",") if x]:
+        for d in [x for x in args.analysis_dates.split(",") if x]:
             p = DATA_DIR / f"{d}.json"
-            if p.exists() and "topics" in json.loads(p.read_text(encoding="utf-8")):
-                continue  # tagged in this run's full snapshot
-            block = topics_only(d)
+            if p.exists() and "analysis" in json.loads(p.read_text(encoding="utf-8")):
+                continue  # done in this run's full snapshot
+            block = analysis_only(d)
             if block:
-                save_snapshot({"date": d, "partial": True, "topics": block})
+                save_snapshot({"date": d, "partial": True, "analysis": block})
         rebuild_index()
         return
 

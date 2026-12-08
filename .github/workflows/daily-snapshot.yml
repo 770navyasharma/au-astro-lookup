@@ -82,9 +82,9 @@ jobs:
           [ -z "$FROM" ] && FROM="${{ steps.plan.outputs.refresh_from }}"
           python scripts/daily_snapshot.py --yukti-refresh "$FROM" "${{ steps.plan.outputs.end }}"
 
-      - name: Tag conversation topics for days that don't have them yet
+      - name: Analyse conversations for days that don't have it yet
         # Skips itself when ANTHROPIC_API_KEY is not in astro-config.json.
-        run: python scripts/daily_snapshot.py --topics-dates "${{ steps.plan.outputs.topics_dates }}"
+        run: python scripts/daily_snapshot.py --analysis-dates "${{ steps.plan.outputs.analysis_dates }}"
 
       - name: Save snapshots to Google Drive
         env:

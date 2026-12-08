@@ -1,7 +1,7 @@
 // =============================================================================
 // AI Astro Lookup Dashboard — v2.4 (tabbed)
 // Range / Day / Month views · tabs · KPI tiles · 10-stage ranking ·
-// Day-wise multi-select · Split · Full funnels · Topics · Light/Dark theme
+// Day-wise multi-select · Split · Full funnels · Conversation Analyser · Alerts · Light/Dark theme
 // =============================================================================
 
 const ENTRY_POINTS = {
@@ -642,112 +642,305 @@ function renderDaily(dates, snaps) {
 }
 
 // =============================================================================
-// TOPICS (Claude-tagged from conversation content)
+// CONVERSATION ANALYSER (Claude labels each chat hourly; page builds the view live)
 // =============================================================================
-function topicRowsFor(snap) {
-  const t = snap && snap.topics;
-  if (!t) return [];
-  // Channel filter only: the table already splits by astrologer
-  return (t.rows || []).filter(r => state.channel === "all" || r.platform === state.channel);
+const TOPIC_COLOR = "#6B4EFF";
+const AGE_ORDER = ["under_25", "25_34", "35_44", "45_59", "60_plus"];
+const AGE_LABEL = { under_25: "Under 25", "25_34": "25-34", "35_44": "35-44", "45_59": "45-59", "60_plus": "60+" };
+const LANG_LABEL = { hindi: "Hindi", hinglish: "Hinglish", english: "English", other: "Other" };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const reduceMotion = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const pctOf = (n, d) => d ? 100 * n / d : 0;
+
+function liveBlock() {
+  const lv = state.store && state.store.live;
+  if (!lv || !lv.analysis) return null;
+  const latest = state.index && state.index.latest;
+  return (!latest || lv.date > latest) ? lv : null;
 }
-function renderTopics(dates, snaps) {
-  const labels = {};
-  let total = 0, untagged = 0, daysTagged = 0, model = "";
-  const byTopic = {}, byTopicCh = { app: {}, web: {} }, byAstro = {}, astroTotals = {}, chTotals = { app: 0, web: 0 };
-  const dur = {};
-  for (const snap of snaps) {
-    if (!snap.topics) continue;
-    daysTagged++;
-    Object.assign(labels, snap.topics.labels || {});
-    model = snap.topics.model || model;
-    untagged += snap.topics.untagged || 0;
-    for (const r of topicRowsFor(snap)) {
-      total += r.count;
-      byTopic[r.topic] = (byTopic[r.topic] || 0) + r.count;
-      if (byTopicCh[r.platform]) { byTopicCh[r.platform][r.topic] = (byTopicCh[r.platform][r.topic] || 0) + r.count; chTotals[r.platform] += r.count; }
-      byAstro[r.astrologer] = byAstro[r.astrologer] || {};
-      byAstro[r.astrologer][r.topic] = (byAstro[r.astrologer][r.topic] || 0) + r.count;
-      astroTotals[r.astrologer] = (astroTotals[r.astrologer] || 0) + r.count;
-      if (r.type === "call") { dur[r.topic] = dur[r.topic] || [0, 0]; dur[r.topic][0] += r.dur_total || 0; dur[r.topic][1] += r.dur_count || 0; }
+// Analysis blocks for the selected range (+ today, live, when the range ends at the latest day)
+function analyserBlocks(dates, snaps) {
+  const out = snaps.map((s, i) => ({ date: dates[i], a: s.analysis || null, digest: s.analysis && s.analysis.digest }));
+  const lv = liveBlock();
+  const endsAtLatest = dates.length && state.index && dates[dates.length - 1] === state.index.latest;
+  const wrap = document.getElementById("an-live-wrap");
+  if (wrap) wrap.hidden = !(lv && endsAtLatest);
+  if (lv && endsAtLatest && document.getElementById("an-live").checked)
+    out.push({ date: lv.date, a: lv.analysis, digest: lv.analysis.digest, live: true });
+  return out;
+}
+function aggregateAnalysis(blocks) {
+  const ch = state.channel;
+  const A = { labels: { topics: {}, issues: {} }, total: 0, real: 0, noContent: 0, untagged: 0, daysWith: 0, model: "",
+    topic: {}, astro: {}, astroTotal: {}, chTopic: { app: {}, web: {} }, chReal: { app: 0, web: 0 },
+    type: { call: { n: 0, sec: 0, durN: 0, turns: 0, chars: 0 }, chat: { n: 0, sec: 0, durN: 0, turns: 0, chars: 0 } },
+    facet: {}, issueTopic: {}, pos: 0, neg: 0, withIssue: 0 };
+  for (const b of blocks) {
+    if (!b.a) continue;
+    A.daysWith++;
+    Object.assign(A.labels.topics, (b.a.labels || {}).topics || {});
+    Object.assign(A.labels.issues, (b.a.labels || {}).issues || {});
+    A.model = b.a.model || A.model;
+    A.untagged += b.a.untagged || 0;
+    for (const r of b.a.rows || []) {
+      if (ch !== "all" && r.platform !== ch) continue;
+      A.total += r.count;
+      if (r.topic === "no_content") { A.noContent += r.count; continue; }
+      A.real += r.count;
+      const t = A.topic[r.topic] = A.topic[r.topic] || { n: 0, calls: 0, chats: 0, sec: 0, durN: 0, turns: 0, neg: 0, issue: 0 };
+      t.n += r.count; t[r.type === "call" ? "calls" : "chats"] += r.count;
+      if (r.type === "call") { t.sec += r.dur_total || 0; t.durN += r.dur_count || 0; }
+      t.turns += r.turns || 0; t.neg += r.negative || 0; t.issue += r.with_issue || 0;
+      A.pos += r.positive || 0; A.neg += r.negative || 0; A.withIssue += r.with_issue || 0;
+      const ty = A.type[r.type === "call" ? "call" : "chat"];
+      ty.n += r.count; ty.sec += r.dur_total || 0; ty.durN += r.dur_count || 0; ty.turns += r.turns || 0; ty.chars += r.user_chars || 0;
+      A.astro[r.astrologer] = A.astro[r.astrologer] || {};
+      A.astro[r.astrologer][r.topic] = (A.astro[r.astrologer][r.topic] || 0) + r.count;
+      A.astroTotal[r.astrologer] = (A.astroTotal[r.astrologer] || 0) + r.count;
+      if (A.chTopic[r.platform]) { A.chTopic[r.platform][r.topic] = (A.chTopic[r.platform][r.topic] || 0) + r.count; A.chReal[r.platform] += r.count; }
+    }
+    for (const f of b.a.facets || []) {
+      if (ch !== "all" && f.platform !== ch) continue;
+      if (f.topic === "no_content") continue;
+      const k = `${f.kind}|${f.type}`;
+      A.facet[f.kind] = A.facet[f.kind] || {};
+      A.facet[f.kind][f.key] = (A.facet[f.kind][f.key] || 0) + f.count;
+      A.facet[k] = A.facet[k] || {};
+      A.facet[k][f.key] = (A.facet[k][f.key] || 0) + f.count;
+      if (f.kind === "issue") {
+        A.issueTopic[f.key] = A.issueTopic[f.key] || {};
+        A.issueTopic[f.key][f.topic] = (A.issueTopic[f.key][f.topic] || 0) + f.count;
+      }
     }
   }
-  const tag = document.getElementById("range-tag-topics");
-  if (tag) tag.textContent = dates.length ? `${dates[0]} → ${dates[dates.length-1]}` : "";
-  const caveat = document.getElementById("topics-caveat");
-  const insight = document.getElementById("topic-insight");
-  const label = k => labels[k] || k;
-  destroyChart("topics"); destroyChart("topic-trend");
-  if (!daysTagged || !total) {
-    caveat.textContent = "No topic tags for these days yet. They appear after the daily job runs with an Anthropic API key in astro-config.json.";
-    insight.textContent = "";
-    document.getElementById("topic-thead-row").innerHTML = "";
-    document.getElementById("topic-tbody").innerHTML = "";
-    return;
+  A.ranked = Object.entries(A.topic).sort((a, b) => b[1].n - a[1].n);
+  A.issues = Object.entries(A.facet.issue || {}).sort((a, b) => b[1] - a[1]);
+  A.tl = k => A.labels.topics[k] || k;
+  A.il = k => A.labels.issues[k] || k;
+  return A;
+}
+
+// ---------- status line ----------
+function setStatus(kind, text, meta) {
+  const dot = document.getElementById("an-dot"), t = document.getElementById("an-status-text");
+  if (!dot || !t) return;
+  dot.className = "an-dot " + kind;
+  t.innerHTML = kind === "working" ? `${escapeHtml(text)}<span class="ellipsis"></span>` : escapeHtml(text);
+  if (meta !== undefined) document.getElementById("an-status-meta").textContent = meta;
+}
+function fmtIST(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return d.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" }) + " IST";
+}
+function freshness() {
+  const lv = state.store && state.store.live;
+  const tabDot = document.getElementById("tab-dot");
+  const fresh = lv && lv.updated_at && (Date.now() - new Date(lv.updated_at).getTime()) < 2 * 3600e3;
+  if (tabDot) tabDot.className = "tab-dot" + (fresh ? " live" : "");
+  return { lv, fresh };
+}
+
+// ---------- read-out ----------
+function pickDigest(dates, blocks) {
+  const ch = state.channel;
+  const rd = (state.store && state.store.range_digests) || {};
+  const withA = blocks.filter(b => b.a);
+  if (withA.length === 1 && withA[0].digest && withA[0].digest[ch])
+    return { d: withA[0].digest[ch], badge: withA[0].live ? "AI · today so far" : "AI · day read-out", sub: `${withA[0].date}${withA[0].live ? " (live)" : ""} · ${ch.toUpperCase()}` };
+  const realDays = blocks.filter(b => !b.live).map(b => b.date);
+  for (const n of [7, 30]) {
+    const r = rd[`${n}|${ch}`];
+    if (r && realDays.length && r.from === realDays[0] && r.to === realDays[realDays.length - 1])
+      return { d: r, badge: `AI · ${n}-day read-out`, sub: `${r.from} → ${r.to} · ${ch.toUpperCase()}` };
   }
-  // "No real question" is shown in the caveat, not ranked with real topics
-  const noContent = byTopic.no_content || 0;
-  const real = total - noContent;
-  const ranked = Object.entries(byTopic).filter(([k]) => k !== "no_content").sort((a, b) => b[1] - a[1]);
-  const pct = (n, d) => d ? (100 * n / d) : 0;
+  return null;
+}
+function composeDigest(A) {
+  // Plain read-out built from the numbers, for ranges without an AI-written one
+  const top = A.ranked.slice(0, 3).map(([k, v]) => `${A.tl(k)} (${fmtPct(pctOf(v.n, A.real))})`);
+  const callHeavy = A.ranked.filter(([, v]) => v.n >= 20).sort((a, b) => (b[1].calls / b[1].n) - (a[1].calls / a[1].n))[0];
+  const longest = A.ranked.filter(([k, v]) => v.durN >= 10 && k !== "other").sort((a, b) => (b[1].sec / b[1].durN) - (a[1].sec / a[1].durN))[0];
+  const call = A.type.call, chat = A.type.chat;
+  const lang = Object.entries(A.facet.language || {}).sort((a, b) => b[1] - a[1]);
+  const langTot = lang.reduce((s, [, v]) => s + v, 0);
+  const worstTopic = A.ranked.filter(([k, v]) => v.n >= 20 && k !== "other").sort((a, b) => (b[1].issue / b[1].n) - (a[1].issue / a[1].n))[0];
+  const g = A.facet.gender || {}, gKnown = (g.male || 0) + (g.female || 0), gAll = gKnown + (g.unknown || 0);
+  const ag = A.facet.age_group || {}, aKnownList = AGE_ORDER.map(k => [k, ag[k] || 0]), aKnown = aKnownList.reduce((s, [, v]) => s + v, 0);
+  const aTop = aKnownList.sort((a, b) => b[1] - a[1])[0];
+  const sections = [
+    { title: "What people ask", points: [
+      `Top topics: ${top.join(", ")}.`,
+      callHeavy ? `${A.tl(callHeavy[0])} leans most to calls (${fmtPct(pctOf(callHeavy[1].calls, callHeavy[1].n))} of its conversations).` : null,
+    ].filter(Boolean) },
+    { title: "How they talk", points: [
+      call.n ? `Calls average ${fmtDurationText(call.durN ? call.sec / call.durN : 0)} with ${(call.turns / call.n).toFixed(1)} user turns.` : null,
+      chat.n ? `Chats average ${(chat.turns / chat.n).toFixed(1)} user messages of about ${Math.round(chat.turns ? chat.chars / chat.turns : 0)} characters each.` : null,
+      longest ? `Longest calls are about ${A.tl(longest[0])} (${fmtDurationText(longest[1].sec / longest[1].durN)}).` : null,
+      lang.length ? `Language: ${lang.slice(0, 2).map(([k, v]) => `${LANG_LABEL[k] || k} ${fmtPct(pctOf(v, langTot))}`).join(", ")}.` : null,
+    ].filter(Boolean) },
+    { title: "What goes wrong", points: [
+      A.issues.length ? `${fmtPct(pctOf(A.withIssue, A.real))} of conversations hit at least one issue. Most common: ${A.issues.slice(0, 3).map(([k, v]) => `${A.il(k)} (${fmtPct(pctOf(v, A.real))})`).join(", ")}.` : "No issues flagged.",
+      worstTopic ? `${A.tl(worstTopic[0])} has the highest issue rate (${fmtPct(pctOf(worstTopic[1].issue, worstTopic[1].n))}).` : null,
+      `${fmtPct(pctOf(A.neg, A.real))} of users seemed unhappy by the end.`,
+    ].filter(Boolean) },
+    { title: "Who is asking", points: [
+      gKnown ? `Where it was clear (${fmtPct(pctOf(gKnown, gAll))} of chats), ${fmtPct(pctOf(g.female || 0, gKnown))} were women and ${fmtPct(pctOf(g.male || 0, gKnown))} men.` : "Gender was not clear in these chats.",
+      aKnown && aTop ? `Among users who shared their age, the largest group is ${AGE_LABEL[aTop[0]]} (${fmtPct(pctOf(aTop[1], aKnown))}).` : null,
+    ].filter(Boolean) },
+  ];
+  const headline = A.ranked.length ? `${A.tl(A.ranked[0][0])} leads at ${fmtPct(pctOf(A.ranked[0][1].n, A.real))} of ${fmt(A.real)} conversations${A.issues.length ? `, and the most common problem is ${A.il(A.issues[0][0]).toLowerCase()}` : ""}.` : "Not enough conversations to summarise.";
+  return { headline, sections, actions: [] };
+}
+function fmtDurationText(sec) { if (!sec) return "—"; const t = Math.round(sec), m = Math.floor(t / 60), s = t % 60; return m ? `${m}m ${s}s` : `${s}s`; }
 
-  caveat.textContent = `${fmt(total)} conversations tagged on ${daysTagged} of ${dates.length} day(s) by ${model}. ` +
-    `${fmt(noContent)} (${fmtPct(pct(noContent, total))}) had no real question and are left out of the shares.` +
-    (untagged ? ` ${fmt(untagged)} could not be tagged.` : "");
-
-  // Callouts: top topic, and the biggest mover between the first and second half of the range
-  const parts = [];
-  if (ranked.length) parts.push(`<strong>${escapeHtml(label(ranked[0][0]))}</strong> is the top topic at ${fmtPct(pct(ranked[0][1], real))} of conversations.`);
-  const tagged = snaps.filter(s => s.topics);
-  if (tagged.length >= 4) {
-    const half = Math.floor(tagged.length / 2);
-    const share = list => { const c = {}; let t = 0; for (const s of list) for (const r of topicRowsFor(s)) { if (r.topic === "no_content") continue; c[r.topic] = (c[r.topic] || 0) + r.count; t += r.count; } return { c, t }; };
-    const A = share(tagged.slice(0, half)), B = share(tagged.slice(half));
-    let best = null;
-    for (const [k] of ranked) {
-      const d = pct(B.c[k] || 0, B.t) - pct(A.c[k] || 0, A.t);
-      if (!best || Math.abs(d) > Math.abs(best.d)) best = { k, d, a: pct(A.c[k] || 0, A.t), b: pct(B.c[k] || 0, B.t) };
+async function typeInto(el, text, run, cps) {
+  if (reduceMotion() || state.anInstant) { el.textContent = text; return; }
+  const caret = document.createElement("span"); caret.className = "caret";
+  el.textContent = ""; el.after(caret);
+  const step = Math.max(1, Math.round(text.length / 40));
+  for (let i = 0; i < text.length; i += step) {
+    if (run !== state.anRun) { caret.remove(); return; }
+    el.textContent = text.slice(0, i + step);
+    await sleep(1000 / (cps || 60) * step);
+  }
+  caret.remove();
+}
+async function renderReadout(d, meta, dayList, run) {
+  const body = document.getElementById("an-readout-body");
+  const badge = document.getElementById("an-readout-badge");
+  badge.textContent = meta.badge; badge.className = "an-badge" + (meta.numbers ? " numbers" : "");
+  document.getElementById("an-readout-sub").textContent = meta.sub;
+  body.innerHTML = "";
+  const h = document.createElement("p"); h.className = "an-headline"; body.appendChild(h);
+  await typeInto(h, d.headline || "", run, 90);
+  const secs = (d.sections || []).concat(d.actions && d.actions.length ? [{ title: "Suggested fixes", points: d.actions, actions: true }] : []);
+  for (const s of secs) {
+    if (run !== state.anRun) return;
+    const sec = document.createElement("div"); sec.className = "an-sec" + (s.actions ? " an-actions" : "");
+    sec.innerHTML = `<h4>${escapeHtml(s.title)}</h4><ul></ul>`;
+    body.appendChild(sec);
+    const ul = sec.querySelector("ul");
+    for (const p of s.points || []) {
+      const li = document.createElement("li"); ul.appendChild(li);
+      await typeInto(li, p, run, 160);
     }
-    if (best && Math.abs(best.d) >= 2) parts.push(`<strong>${escapeHtml(label(best.k))}</strong> ${best.d > 0 ? "rose" : "fell"} from ${fmtPct(best.a)} to ${fmtPct(best.b)} between the first and second half of this range.`);
   }
-  if (state.channel === "all" && chTotals.app && chTotals.web && ranked.length) {
-    let gap = null;
-    for (const [k] of ranked.slice(0, 6)) {
-      const d = pct(byTopicCh.app[k] || 0, chTotals.app) - pct(byTopicCh.web[k] || 0, chTotals.web);
-      if (!gap || Math.abs(d) > Math.abs(gap.d)) gap = { k, d };
-    }
-    if (gap && Math.abs(gap.d) >= 3) parts.push(`<strong>${escapeHtml(label(gap.k))}</strong> is ${Math.abs(gap.d).toFixed(1)} points more common on ${gap.d > 0 ? "App" : "Web"}.`);
+  if (dayList && dayList.length) {
+    const sec = document.createElement("div"); sec.className = "an-sec an-days";
+    sec.innerHTML = `<h4>Day by day</h4><ul>${dayList.map(([d, t]) => `<li><b>${escapeHtml(d)}</b>${escapeHtml(t)}</li>`).join("")}</ul>`;
+    body.appendChild(sec);
   }
-  insight.innerHTML = parts.join(" ");
+}
 
-  // Share bar
-  const canvas = document.getElementById("chart-topics");
-  if (canvas) state.charts.topics = new Chart(canvas, {
+// ---------- sections ----------
+function anKpis(A) {
+  const c = A.type.call, h = A.type.chat;
+  const tiles = [
+    { label: "Conversations analysed", value: fmt(A.total), sub: `${fmt(A.noContent)} had no real question` },
+    { label: "Calls · Chats", value: `${fmt(c.n)}<small>· ${fmt(h.n)}</small>`, sub: `${fmtPct(pctOf(c.n, c.n + h.n))} calls` },
+    { label: "Avg call time", value: fmtDuration(c.durN ? c.sec / c.durN : 0), sub: `${(c.n ? c.turns / c.n : 0).toFixed(1)} user turns` },
+    { label: "Avg chat length", value: `${(h.n ? h.turns / h.n : 0).toFixed(1)}<small>msgs</small>`, sub: `~${Math.round(h.turns ? h.chars / h.turns : 0)} chars each` },
+    { label: "Hit an issue", value: fmtPct(pctOf(A.withIssue, A.real)), sub: A.issues[0] ? `top: ${A.il(A.issues[0][0])}` : "—" },
+    { label: "Unhappy users", value: fmtPct(pctOf(A.neg, A.real)), sub: `${fmtPct(pctOf(A.pos, A.real))} happy` },
+  ];
+  document.getElementById("an-kpis").innerHTML = tiles.map(t =>
+    `<div class="kpi-tile"><span class="kpi-label">${t.label}</span><span class="kpi-value">${t.value}</span><span class="kpi-sub">${t.sub}</span></div>`).join("");
+}
+function hbar(key, canvasId, labels, values, color, tip) {
+  destroyChart(key);
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  state.charts[key] = new Chart(canvas, {
     type: "bar",
-    data: { labels: ranked.map(([k]) => label(k)), datasets: [{ label: "Share", data: ranked.map(([, v]) => +pct(v, real).toFixed(1)), backgroundColor: "#6B4EFF", borderRadius: 4 }] },
-    options: { indexAxis: "y", responsive: true, maintainAspectRatio: false,
-      plugins: { legend: { display: false }, tooltip: { ...tooltipCfg(), callbacks: { label: c => `${c.raw}% · ${fmt(ranked[c.dataIndex][1])} conversations` } } },
+    data: { labels, datasets: [{ data: values, backgroundColor: color, borderRadius: 4 }] },
+    options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, animation: { duration: reduceMotion() ? 0 : 900 },
+      layout: { padding: { left: 4 } },
+      plugins: { legend: { display: false }, tooltip: { ...tooltipCfg(), callbacks: { label: tip } } },
       scales: {
         x: { beginAtZero: true, grid: { color: cssVar("--grid") }, ticks: { callback: v => v + "%", font: { family: "JetBrains Mono", size: 11 }, color: cssVar("--muted") } },
         y: { grid: { display: false }, ticks: { font: { family: "Inter", size: 12, weight: "500" }, color: cssVar("--ink") } },
       } },
   });
-
-  // Daily share trend, top 6
-  const top = ranked.slice(0, 6).map(([k]) => k);
+}
+function anTopics(A, dates) {
+  document.getElementById("range-tag-topics").textContent = dates.length ? `${dates[0]} → ${dates[dates.length - 1]}` : "";
+  hbar("topics", "chart-topics", A.ranked.map(([k]) => A.tl(k)), A.ranked.map(([, v]) => +pctOf(v.n, A.real).toFixed(1)), TOPIC_COLOR,
+    c => `${c.raw}% · ${fmt(A.ranked[c.dataIndex][1].n)} conversations`);
+  const showCh = state.channel === "all";
+  document.getElementById("an-topic-thead").innerHTML = `<th>Topic</th><th class="num">Share</th><th class="num">Calls</th><th class="num">Chats</th>` +
+    (showCh ? `<th class="num">App</th><th class="num">Web</th>` : "") +
+    `<th class="num">Avg call</th><th class="num">User turns</th><th class="num">Hit issue</th><th class="num">Unhappy</th>`;
+  const realIssue = A.real ? A.withIssue / A.real : 0, realNeg = A.real ? A.neg / A.real : 0;
+  document.getElementById("an-topic-tbody").innerHTML = A.ranked.map(([k, v]) => {
+    const iss = v.issue / v.n, neg = v.neg / v.n;
+    return `<tr><td>${escapeHtml(A.tl(k))}</td><td class="num">${fmtPct(pctOf(v.n, A.real))}</td><td class="num">${fmt(v.calls)}</td><td class="num">${fmt(v.chats)}</td>` +
+      (showCh ? `<td class="num">${fmtPct(pctOf(A.chTopic.app[k] || 0, A.chReal.app))}</td><td class="num">${fmtPct(pctOf(A.chTopic.web[k] || 0, A.chReal.web))}</td>` : "") +
+      `<td class="num">${v.durN ? fmtDuration(v.sec / v.durN) : "—"}</td><td class="num">${(v.turns / v.n).toFixed(1)}</td>` +
+      `<td class="num ${iss > realIssue * 1.3 && v.n >= 20 ? "num-neg" : ""}">${fmtPct(100 * iss)}</td><td class="num ${neg > realNeg * 1.3 && v.n >= 20 ? "num-neg" : ""}">${fmtPct(100 * neg)}</td></tr>`;
+  }).join("");
+  document.getElementById("topics-caveat").textContent =
+    `${fmt(A.total)} conversations analysed on ${A.daysWith} day(s) by ${A.model}. Shares leave out the ${fmt(A.noContent)} with no real question.` +
+    (A.untagged ? ` ${fmt(A.untagged)} could not be analysed.` : "") + " Red = well above the average for this range.";
+}
+function anIssues(A) {
+  hbar("issues", "chart-issues", A.issues.map(([k]) => A.il(k)), A.issues.map(([, v]) => +pctOf(v, A.real).toFixed(1)), "#C8102E",
+    c => `${c.raw}% · ${fmt(A.issues[c.dataIndex][1])} conversations`);
+  const el = document.getElementById("an-issue-topics");
+  if (!A.issues.length) { el.innerHTML = `<div class="an-empty">No issues flagged.</div>`; return; }
+  el.innerHTML = A.issues.slice(0, 6).map(([k, v]) => {
+    const tops = Object.entries(A.issueTopic[k] || {}).sort((a, b) => b[1] - a[1]).slice(0, 2)
+      .map(([t, n]) => `${A.tl(t)} ${fmtPct(pctOf(n, v))}`).join(" · ");
+    return `<div class="an-list-item"><span><strong>${escapeHtml(A.il(k))}</strong></span><span>${escapeHtml(tops)}</span></div>`;
+  }).join("");
+}
+function anTalk(A) {
+  const c = A.type.call, h = A.type.chat;
+  const lang = Object.entries(A.facet.language || {}).sort((a, b) => b[1] - a[1]);
+  const lt = lang.reduce((s, [, v]) => s + v, 0);
+  const langCall = A.facet["language|call"] || {}, langChat = A.facet["language|chat"] || {};
+  const top = (o) => { const e = Object.entries(o).sort((a, b) => b[1] - a[1])[0]; const t = Object.values(o).reduce((s, v) => s + v, 0); return e ? `${LANG_LABEL[e[0]] || e[0]} ${fmtPct(pctOf(e[1], t))}` : "—"; };
+  const longest = A.ranked.filter(([, v]) => v.durN >= 10).sort((a, b) => (b[1].sec / b[1].durN) - (a[1].sec / a[1].durN))[0];
+  const chattiest = A.ranked.filter(([, v]) => v.n >= 10).sort((a, b) => (b[1].turns / b[1].n) - (a[1].turns / a[1].n))[0];
+  const cards = [
+    { k: "Calls", v: fmtDurationText(c.durN ? c.sec / c.durN : 0), s: `average length · ${(c.n ? c.turns / c.n : 0).toFixed(1)} user turns · mostly ${top(langCall)}` },
+    { k: "Chats", v: `${(h.n ? h.turns / h.n : 0).toFixed(1)} msgs`, s: `per chat · ~${Math.round(h.turns ? h.chars / h.turns : 0)} chars each · mostly ${top(langChat)}` },
+    { k: "Longest talks", v: longest ? escapeHtml(A.tl(longest[0])) : "—", s: longest ? `${fmtDurationText(longest[1].sec / longest[1].durN)} per call on average` : "" },
+    { k: "Most back-and-forth", v: chattiest ? escapeHtml(A.tl(chattiest[0])) : "—", s: chattiest ? `${(chattiest[1].turns / chattiest[1].n).toFixed(1)} user turns per conversation` : "" },
+    { k: "Language mix", v: lang[0] ? (LANG_LABEL[lang[0][0]] || lang[0][0]) : "—", s: lang.map(([k2, v]) => `${LANG_LABEL[k2] || k2} ${fmtPct(pctOf(v, lt))}`).join(" · ") },
+  ];
+  document.getElementById("an-talk").innerHTML = cards.map(x => `<div class="an-card"><div class="k">${x.k}</div><div class="v">${x.v}</div><div class="s">${x.s}</div></div>`).join("");
+}
+function barsHtml(items, total, unknown, all) {
+  if (!total) return `<div class="an-empty">Not clear in these conversations.</div>`;
+  return items.map(([label, v]) => `<div class="an-bar"><span>${escapeHtml(label)}</span><div class="an-bar-track"><div class="an-bar-fill" data-w="${pctOf(v, total).toFixed(1)}"></div></div><span class="pct">${fmtPct(pctOf(v, total))}</span></div>`).join("") +
+    `<p class="an-note">Based on the ${fmtPct(pctOf(total, all))} of conversations where it was clear (${fmt(total)} of ${fmt(all)}). ${fmtPct(pctOf(unknown, all))} unknown.</p>`;
+}
+function anWho(A) {
+  const g = A.facet.gender || {}, gk = (g.male || 0) + (g.female || 0), ga = gk + (g.unknown || 0);
+  document.getElementById("an-gender").innerHTML = barsHtml([["Women", g.female || 0], ["Men", g.male || 0]], gk, g.unknown || 0, ga);
+  const a = A.facet.age_group || {}, items = AGE_ORDER.map(k => [AGE_LABEL[k], a[k] || 0]), ak = items.reduce((s, [, v]) => s + v, 0);
+  document.getElementById("an-age").innerHTML = barsHtml(items, ak, a.unknown || 0, ak + (a.unknown || 0));
+  requestAnimationFrame(() => document.querySelectorAll(".an-bar-fill").forEach(el => { el.style.width = el.dataset.w + "%"; }));
+}
+function anTrend(A, blocks) {
+  destroyChart("topic-trend");
+  const top = A.ranked.slice(0, 6).map(([k]) => k);
+  const days = blocks.filter(b => b.a);
   const datasets = top.map((k, i) => ({
-    label: label(k),
-    data: snaps.map(s => {
-      if (!s.topics) return null;
+    label: A.tl(k),
+    data: days.map(b => {
       let c = 0, t = 0;
-      for (const r of topicRowsFor(s)) { if (r.topic === "no_content") continue; t += r.count; if (r.topic === k) c += r.count; }
-      return t ? +pct(c, t).toFixed(1) : null;
+      for (const r of b.a.rows || []) { if (state.channel !== "all" && r.platform !== state.channel) continue; if (r.topic === "no_content") continue; t += r.count; if (r.topic === k) c += r.count; }
+      return t ? +pctOf(c, t).toFixed(1) : null;
     }),
     borderColor: STAGE_PALETTE[i % STAGE_PALETTE.length], backgroundColor: STAGE_PALETTE[i % STAGE_PALETTE.length] + "22",
     tension: 0.35, borderWidth: 2, pointRadius: 3, pointHoverRadius: 6, spanGaps: true,
   }));
   const tc = document.getElementById("chart-topic-trend");
-  if (tc) state.charts["topic-trend"] = new Chart(tc, {
-    type: "line", data: { labels: dates, datasets },
+  if (!tc) return;
+  state.charts["topic-trend"] = new Chart(tc, {
+    type: "line", data: { labels: days.map(b => b.live ? `${b.date} (live)` : b.date), datasets },
     options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
       plugins: { legend: { position: "top", align: "end", labels: { font: { family: "Inter", size: 11 }, usePointStyle: true, boxWidth: 8, padding: 10 } },
         tooltip: { ...tooltipCfg(), callbacks: { label: c => `${c.dataset.label}: ${c.raw}%` } } },
@@ -756,22 +949,157 @@ function renderTopics(dates, snaps) {
         y: { beginAtZero: true, grid: { color: cssVar("--grid") }, ticks: { callback: v => v + "%", font: { family: "JetBrains Mono", size: 11 }, color: cssVar("--muted") } },
       } },
   });
+}
+function anAstro(A) {
+  const astros = Object.keys(A.astroTotal).sort((a, b) => A.astroTotal[b] - A.astroTotal[a]);
+  document.getElementById("topic-thead-row").innerHTML = `<th>Topic</th>` + astros.map(a => `<th class="num">${escapeHtml(a)}</th>`).join("");
+  document.getElementById("topic-tbody").innerHTML = A.ranked.map(([k]) =>
+    `<tr><td>${escapeHtml(A.tl(k))}</td>` + astros.map(a => `<td class="num">${fmtPct(pctOf(A.astro[a][k] || 0, A.astroTotal[a]))}</td>`).join("") + `</tr>`).join("");
+}
 
-  // Table: topic × (overall, app, web, avg call, each astrologer)
-  const astros = Object.keys(astroTotals).sort((a, b) => astroTotals[b] - astroTotals[a]);
-  const showCh = state.channel === "all";
-  const realOf = (counts, tot) => tot - (counts.no_content || 0);
-  document.getElementById("topic-thead-row").innerHTML =
-    `<th>Topic</th><th class="num">Conversations</th><th class="num">Share</th>` +
-    (showCh ? `<th class="num">App</th><th class="num">Web</th>` : "") +
-    `<th class="num">Avg call</th>` + astros.map(a => `<th class="num">${escapeHtml(a)}</th>`).join("");
-  document.getElementById("topic-tbody").innerHTML = ranked.map(([k, v]) => {
-    const d = dur[k];
-    return `<tr><td>${escapeHtml(label(k))}</td><td class="num">${fmt(v)}</td><td class="num">${fmtPct(pct(v, real))}</td>` +
-      (showCh ? `<td class="num">${fmtPct(pct(byTopicCh.app[k] || 0, realOf(byTopicCh.app, chTotals.app)))}</td><td class="num">${fmtPct(pct(byTopicCh.web[k] || 0, realOf(byTopicCh.web, chTotals.web)))}</td>` : "") +
-      `<td class="num">${d && d[1] ? fmtDuration(d[0] / d[1]) : "—"}</td>` +
-      astros.map(a => `<td class="num">${fmtPct(pct(byAstro[a][k] || 0, realOf(byAstro[a], astroTotals[a])))}</td>`).join("") + `</tr>`;
-  }).join("");
+// ---------- the live run ----------
+async function runAnalyser(animate) {
+  const run = state.anRun = (state.anRun || 0) + 1;
+  const dates = state.lastDates, snaps = state.lastSnaps;
+  const { lv, fresh } = freshness();
+  const pace = (animate && !reduceMotion()) ? 420 : 0;
+  state.anInstant = !pace;
+  const reveal = document.querySelectorAll("#an-kpis, .an-reveal");
+  if (pace) reveal.forEach(el => el.classList.add("pending"));
+  const step = async (msg) => { if (run !== state.anRun) throw "stale"; setStatus("working", msg); if (pace) await sleep(pace); if (run !== state.anRun) throw "stale"; };
+  const show = sel => { const el = document.querySelector(sel); if (el) el.classList.remove("pending"); };
+  try {
+    const range = dates.length ? `${dates[0]} → ${dates[dates.length - 1]}` : "";
+    await step(`Fetching conversations · ${range} · ${state.channel.toUpperCase()}`);
+    const blocks = analyserBlocks(dates, snaps);
+    const A = aggregateAnalysis(blocks);
+    if (!A.total) {
+      reveal.forEach(el => el.classList.remove("pending"));
+      setStatus("stale", "No analysed conversations for this range yet", "Runs hourly once the Anthropic key is in astro-config.json");
+      document.getElementById("an-readout-body").innerHTML = `<div class="an-empty">Nothing to read out yet.</div>`;
+      document.getElementById("an-readout-badge").textContent = "";
+      document.getElementById("an-readout-sub").textContent = "";
+      document.getElementById("an-kpis").innerHTML = "";
+      ["topics", "issues", "topic-trend"].forEach(destroyChart);
+      return;
+    }
+    await step(`Sorting ${fmt(A.total)} conversations into topics`);
+    anKpis(A); show("#an-kpis"); anTopics(A, dates); show("#mod-an-topics");
+    await step("Finding issues users ran into");
+    anIssues(A); show("#mod-an-issues");
+    await step("Reading how people talk");
+    anTalk(A); show("#mod-an-talk");
+    await step("Estimating who is asking");
+    anWho(A); show("#mod-an-who"); anTrend(A, blocks); show("#mod-topic-trend"); anAstro(A); show("#mod-topic-table");
+    setStatus("working", "Writing the read-out");
+    const picked = pickDigest(dates, blocks);
+    const ch = state.channel;
+    const dayList = blocks.filter(b => b.digest && b.digest[ch] && b.digest[ch].headline).map(b => [b.live ? `${b.date} live` : b.date, b.digest[ch].headline]);
+    const readout = picked || { d: composeDigest(A), badge: "From the numbers", numbers: true,
+      sub: `${range} · ${ch.toUpperCase()} · AI-written read-outs exist for single days and the latest 7 / 30 days` };
+    await renderReadout(readout.d, readout, picked ? null : dayList.slice(-10), run);
+    if (run !== state.anRun) return;
+    const analysedAt = lv && lv.updated_at ? `last analysed ${fmtIST(lv.updated_at)} · refreshes hourly` : "";
+    if (fresh) setStatus("live", `Live · ${fmt(A.total)} conversations analysed`, analysedAt);
+    else setStatus("stale", `Up to date to ${dates[dates.length - 1] || "—"} · ${fmt(A.total)} conversations`, analysedAt || "Live updates start after the first hourly run");
+  } catch (e) {
+    if (e !== "stale") { console.error(e); setStatus("stale", `Could not build the analysis: ${e.message || e}`); }
+  }
+}
+
+// Re-read the Drive file every 5 minutes while the Analyser tab is open, so new hourly results stream in.
+async function pollLive() {
+  if (state.tab !== "analyser" || document.hidden || !accessToken) return;
+  try {
+    const before = state.store && state.store.live && state.store.live.updated_at;
+    setStatus("working", "Checking for new conversations");
+    const store = await loadStore();
+    const oldLatest = state.store && state.store.latest;
+    state.store = store;
+    if (store.latest !== oldLatest) { state.index = await loadIndex(); await refresh(); return; }  // a new day landed
+    const after = store.live && store.live.updated_at;
+    if (after && after !== before) { await runAnalyser(true); return; }
+    const { fresh } = freshness();
+    setStatus(fresh ? "live" : "stale", fresh ? "Live · no new conversations since last check" : "Up to date", document.getElementById("an-status-meta").textContent);
+  } catch (e) { console.warn("live poll", e); }
+}
+setInterval(pollLive, 5 * 60 * 1000);
+
+// =============================================================================
+// ALERTS + MOVING AVERAGES
+// =============================================================================
+const MA_METRICS = [
+  { key: "conversations", label: "Conversations", get: (s, ch) => { const st = (s.yukti || {}).stats || {}; return ch === "app" ? st.total_conversations_app : ch === "web" ? st.total_conversations_web : st.total_conversations; } },
+  { key: "calls", label: "Calls", get: (s, ch) => { const t = (s.yukti || {}).totals; if (!t) return null; return ch === "app" ? t.app_calls : ch === "web" ? t.web_calls : (t.app_calls || 0) + (t.web_calls || 0); } },
+  { key: "chats", label: "Chats", get: (s, ch) => { const t = (s.yukti || {}).totals; if (!t) return null; return ch === "app" ? t.app_chats : ch === "web" ? t.web_chats : (t.app_chats || 0) + (t.web_chats || 0); } },
+  { key: "avg_call", label: "Avg call (sec)", get: (s, ch) => { const d = (s.yukti || {}).avg_duration; if (!d) return null;
+      const sec = ch === "app" ? d.app_call_duration_total : ch === "web" ? d.web_call_duration_total : (d.app_call_duration_total || 0) + (d.web_call_duration_total || 0);
+      const n = ch === "app" ? d.app_call_duration_count : ch === "web" ? d.web_call_duration_count : (d.app_call_duration_count || 0) + (d.web_call_duration_count || 0);
+      return n ? Math.round(sec / n) : null; } },
+  { key: "users", label: "Unique users", get: (s, ch) => { const st = (s.yukti || {}).stats || {}; return ch === "app" ? st.total_users_app : ch === "web" ? st.total_users_web : st.total_users; } },
+  { key: "installs", label: "App installs", get: s => ((s.pinot || {}).installs || {}).installs ?? null },
+];
+state.maMetric = "conversations";
+function renderAlerts(dates) {
+  const el = document.getElementById("alerts-strip");
+  if (!el) return;
+  const all = (state.store && state.store.alerts) || {};
+  const day = [...dates].reverse().find(d => all[d] && all[d].length);
+  const latest = dates[dates.length - 1];
+  const list = (all[latest] || []).filter(a => state.channel === "all" || !/_(app|web)$/.test(a.metric) || a.metric.endsWith(state.channel));
+  if (!list.length) {
+    el.hidden = !day;
+    if (day) el.innerHTML = `<div class="alerts-head">No alerts for ${escapeHtml(latest)} · last alert on ${escapeHtml(day)}</div>`;
+    return;
+  }
+  el.hidden = false;
+  const unit = a => a.metric.startsWith("avg_call") ? fmtDurationText(a.value) : a.unit === "pts" ? fmtPct(a.value) : fmt(Math.round(a.value));
+  const avg = a => a.metric.startsWith("avg_call") ? fmtDurationText(a.avg7) : a.unit === "pts" ? fmtPct(a.avg7) : fmt(Math.round(a.avg7));
+  const word = { drop: "Drop", spike: "Spike", worse: "Worse" };
+  const shown = list.slice(0, 4), rest = list.slice(4);
+  el.innerHTML = `<div class="alerts-head">Alerts for ${escapeHtml(latest)} vs the 7 days before</div>` + shown.map(a =>
+    `<div class="alert ${a.severity}"><span class="sev">${word[a.kind] || a.kind}</span><span><strong>${escapeHtml(a.label)}</strong> ${unit(a)} (7-day avg ${avg(a)})</span>` +
+    `<span class="meta">${a.change > 0 ? "+" : ""}${a.change}${a.unit === "pts" ? " pts" : "%"}</span></div>`).join("") +
+    (rest.length ? `<div class="alerts-head">Also: ${rest.map(a => `${escapeHtml(a.label)} ${a.change > 0 ? "+" : ""}${a.change}${a.unit === "pts" ? " pts" : "%"}`).join(" · ")}</div>` : "");
+}
+function renderMA(dates, snaps) {
+  const chooser = document.getElementById("ma-chooser");
+  if (!chooser) return;
+  chooser.innerHTML = MA_METRICS.map(m => `<button class="stage-chip ${state.maMetric === m.key ? "on" : ""}" data-k="${m.key}">${m.label}</button>`).join("");
+  chooser.querySelectorAll(".stage-chip").forEach(b => b.addEventListener("click", () => { state.maMetric = b.dataset.k; renderMA(state.lastDates, state.lastSnaps); }));
+  const m = MA_METRICS.find(x => x.key === state.maMetric);
+  // Use up to 6 earlier days from Drive so the first days of the range get a full 7-day average
+  const allDates = Object.keys((state.store && state.store.dates) || {}).sort();
+  const firstIdx = allDates.indexOf(dates[0]);
+  const ext = firstIdx >= 0 ? allDates.slice(Math.max(0, firstIdx - 6), firstIdx).concat(dates) : dates;
+  const vals = ext.map(d => { const v = m.get(state.store.dates[d] || {}, state.channel); return v == null ? null : Number(v); });
+  const ma = vals.map((_, i) => { const w = vals.slice(Math.max(0, i - 6), i + 1).filter(v => v != null); return w.length >= 4 ? +(w.reduce((s, v) => s + v, 0) / w.length).toFixed(1) : null; });
+  const off = ext.length - dates.length;
+  const alerts = (state.store && state.store.alerts) || {};
+  const metricMap = { conversations: state.channel === "all" ? "conversations" : `conversations_${state.channel}`, calls: "calls", chats: "chats",
+    avg_call: state.channel === "web" ? "avg_call_web_sec" : "avg_call_app_sec", users: "users", installs: "installs" };
+  const flagged = dates.map(d => (alerts[d] || []).some(a => a.metric === metricMap[m.key] && a.severity !== "info"));
+  destroyChart("ma");
+  const canvas = document.getElementById("chart-ma");
+  if (!canvas) return;
+  state.charts.ma = new Chart(canvas, {
+    type: "line",
+    data: { labels: dates, datasets: [
+      { label: m.label, data: vals.slice(off), borderColor: "#C8102E", backgroundColor: "#C8102E22", tension: 0.3, borderWidth: 2,
+        pointRadius: flagged.map(f => f ? 7 : 2), pointBackgroundColor: flagged.map(f => f ? "#C8102E" : "#C8102E"), pointHoverRadius: 6 },
+      { label: "7-day average", data: ma.slice(off), borderColor: "#1A1815", borderDash: [6, 4], borderWidth: 2, pointRadius: 0, tension: 0.3 },
+    ] },
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+      plugins: { legend: { position: "top", align: "end", labels: { font: { family: "Inter", size: 11 }, usePointStyle: true, boxWidth: 8 } }, tooltip: tooltipCfg() },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { family: "JetBrains Mono", size: 11 }, color: cssVar("--muted"), maxRotation: 35 } },
+        y: { beginAtZero: true, grid: { color: cssVar("--grid") }, ticks: { font: { family: "JetBrains Mono", size: 11 }, color: cssVar("--muted") } },
+      } },
+  });
+  const lastMa = ma[ma.length - 1], prevMa = ma[ma.length - 8];
+  document.getElementById("ma-caveat").textContent = lastMa != null && prevMa != null
+    ? `7-day average is ${fmt(lastMa)} now vs ${fmt(prevMa)} a week earlier (${lastMa >= prevMa ? "+" : ""}${fmtPct(pctOf(lastMa - prevMa, prevMa))}).`
+    : "Pick a longer range to compare week on week.";
 }
 
 // =============================================================================
@@ -871,7 +1199,9 @@ function renderMeta(from, to, snaps) {
 // TAB SWITCH
 // =============================================================================
 function switchTab(tab) {
+  const changed = state.tab !== tab;
   state.tab = tab;
+  if (changed && tab === "analyser" && state.lastSnaps.length) setTimeout(() => runAnalyser(true), 0);
   document.querySelectorAll(".dash-tab").forEach(b => b.classList.toggle("active", b.dataset.tab===tab));
   document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("hidden", p.dataset.tab!==tab));
 }
@@ -891,7 +1221,10 @@ function rerenderAll() {
   renderDailyChooser();
   renderDaily(state.lastDates, state.lastSnaps);
   renderEntryFunnels(agg);
-  renderTopics(state.lastDates, state.lastSnaps);
+  renderAlerts(state.lastDates);
+  renderMA(state.lastDates, state.lastSnaps);
+  freshness();
+  runAnalyser(state.tab === "analyser");
   renderMeta(state.lastDates[0]||"", state.lastDates[state.lastDates.length-1]||"", state.lastSnaps);
 }
 
@@ -951,6 +1284,8 @@ async function bootstrap() {
   }));
 
   document.querySelectorAll(".dash-tab").forEach(t => t.addEventListener("click", () => switchTab(t.dataset.tab)));
+  const liveBox = document.getElementById("an-live");
+  if (liveBox) liveBox.addEventListener("change", () => runAnalyser(true));
 
   renderEntryPointControls();
   await refresh();

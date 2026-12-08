@@ -1,0 +1,41 @@
+name: Live Conversation Analysis
+
+# Every hour: analyse today's (UTC) conversations so far, so the Conversation
+# Analyser tab is never more than an hour behind. Each chat is analysed once.
+on:
+  schedule:
+    - cron: "10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "snapshot"          # never write the Drive file at the same time as the daily job
+  cancel-in-progress: false
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Load keys from Google Drive
+        env:
+          GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}
+          DRIVE_CONFIG_FILE_ID: ${{ secrets.DRIVE_CONFIG_FILE_ID }}
+        run: python scripts/drive_sync.py secrets
+
+      - name: Analyse today so far
+        env:
+          GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}
+          DRIVE_DATA_FILE_ID: ${{ secrets.DRIVE_DATA_FILE_ID }}
+        run: python scripts/drive_sync.py live

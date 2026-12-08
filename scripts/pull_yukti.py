@@ -151,14 +151,8 @@ def fetch_yukti_day(date: str, collect: bool = False) -> dict:
                 continue
 
             if collect:
-                from topic_tagger import conversation_text
-                convs_out.append({
-                    "text": conversation_text(c),
-                    "platform": plat,
-                    "astrologer": name,
-                    "type": ctype or "unknown",
-                    "duration": int(duration or 0),
-                })
+                from analyser import conversation_record
+                convs_out.append(conversation_record(c, plat, name, ctype, duration))
 
             row = per_astro[(name, plat)]
             if ctype == "call":

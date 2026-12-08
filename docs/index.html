@@ -36,7 +36,7 @@
   <header class="main-header">
     <div class="header-left">
       <h1>AI Astro Lookup</h1>
-      <p class="sub">Funnel · entry-points · duration · installs · topics · App + Web</p>
+      <p class="sub">Funnel · entry-points · conversation analyser · alerts · App + Web</p>
     </div>
     <div class="header-right">
       <button type="button" id="theme-toggle" class="theme-toggle" title="Toggle light/dark">
@@ -91,11 +91,12 @@
     <button class="dash-tab" data-tab="ranking">Funnel Ranking</button>
     <button class="dash-tab" data-tab="trends">Day-wise Trends</button>
     <button class="dash-tab" data-tab="ep-deep">Entry Points</button>
-    <button class="dash-tab" data-tab="topics">Topics</button>
+    <button class="dash-tab" data-tab="analyser">Conversation Analyser <span class="tab-dot" id="tab-dot"></span></button>
   </nav>
 
   <!-- ============ TAB: OVERVIEW ============ -->
   <section class="tab-panel active" data-tab="overview">
+    <section class="alerts-strip" id="alerts-strip" hidden></section>
     <section class="kpi-grid" id="kpi-grid"></section>
 
     <section class="module" id="mod-astro">
@@ -149,6 +150,14 @@
       <div class="stage-chooser" id="stage-chooser"></div>
       <div class="chart-wrap tall"><canvas id="chart-daily"></canvas></div>
     </section>
+
+    <section class="module" id="mod-ma">
+      <h2>How Averages Are Moving</h2>
+      <p class="mod-sub">Daily value with its 7-day moving average. Dots mark days with an alert. Follows the All / App / Web switch.</p>
+      <div class="stage-chooser" id="ma-chooser"></div>
+      <div class="chart-wrap tall"><canvas id="chart-ma"></canvas></div>
+      <p class="caveat" id="ma-caveat"></p>
+    </section>
   </section>
 
   <!-- ============ TAB: ENTRY POINTS ============ -->
@@ -170,25 +179,72 @@
     </section>
   </section>
 
-  <!-- ============ TAB: TOPICS ============ -->
-  <section class="tab-panel hidden" data-tab="topics">
-    <section class="module" id="mod-topics">
+  <!-- ============ TAB: CONVERSATION ANALYSER ============ -->
+  <section class="tab-panel hidden" data-tab="analyser">
+    <section class="an-status" id="an-status">
+      <span class="an-dot" id="an-dot"></span>
+      <span class="an-status-text" id="an-status-text">Waiting for data…</span>
+      <span class="an-status-meta" id="an-status-meta"></span>
+      <label class="an-live-toggle" id="an-live-wrap" hidden><input type="checkbox" id="an-live" checked> Include today (live)</label>
+    </section>
+
+    <section class="module an-readout" id="mod-readout">
+      <div class="an-readout-head">
+        <h2>AI Read-out</h2>
+        <span class="an-badge" id="an-readout-badge"></span>
+      </div>
+      <p class="mod-sub" id="an-readout-sub"></p>
+      <div id="an-readout-body" class="an-readout-body"></div>
+    </section>
+
+    <section class="kpi-grid an-kpis" id="an-kpis"></section>
+
+    <section class="module an-reveal" id="mod-an-topics">
       <h2>What Users Ask About</h2>
-      <p class="mod-sub">Each conversation tagged by Claude from what the user actually asked · <span class="range-tag" id="range-tag-topics"></span></p>
-      <p class="topic-insight" id="topic-insight"></p>
+      <p class="mod-sub">One topic per conversation, decided by Claude from what the user asked · <span class="range-tag" id="range-tag-topics"></span></p>
       <div class="chart-wrap"><canvas id="chart-topics"></canvas></div>
+      <div class="table-wrap an-gap">
+        <table id="an-topic-table">
+          <thead><tr id="an-topic-thead"></tr></thead>
+          <tbody id="an-topic-tbody"></tbody>
+        </table>
+      </div>
       <p class="caveat" id="topics-caveat"></p>
     </section>
 
-    <section class="module" id="mod-topic-trend">
+    <section class="module an-reveal" id="mod-an-issues">
+      <h2>What Goes Wrong</h2>
+      <p class="mod-sub">Problems users ran into, as a share of conversations with a real question. One chat can have several.</p>
+      <div class="two-col">
+        <div><h3 class="col-h">Issues</h3><div class="chart-wrap"><canvas id="chart-issues"></canvas></div></div>
+        <div><h3 class="col-h">Where issues happen most</h3><div id="an-issue-topics" class="an-list"></div></div>
+      </div>
+    </section>
+
+    <section class="module an-reveal" id="mod-an-talk">
+      <h2>How People Talk</h2>
+      <p class="mod-sub">Length, back-and-forth and language, by call and chat.</p>
+      <div class="an-cards" id="an-talk"></div>
+    </section>
+
+    <section class="module an-reveal" id="mod-an-who">
+      <h2>Who Is Asking</h2>
+      <p class="mod-sub">Estimates only, from what users said (Hindi verb forms, their own date of birth). Never stored per person.</p>
+      <div class="two-col">
+        <div><h3 class="col-h">Gender (estimated)</h3><div id="an-gender" class="an-bars"></div></div>
+        <div><h3 class="col-h">Age group (estimated)</h3><div id="an-age" class="an-bars"></div></div>
+      </div>
+    </section>
+
+    <section class="module an-reveal" id="mod-topic-trend">
       <h2>Topic Trend</h2>
       <p class="mod-sub">Daily share of conversations for the top 6 topics.</p>
       <div class="chart-wrap tall"><canvas id="chart-topic-trend"></canvas></div>
     </section>
 
-    <section class="module" id="mod-topic-table">
-      <h2>Topics by Platform & Astrologer</h2>
-      <p class="mod-sub">Share of each column's conversations. Avg call is the mean duration of calls on that topic.</p>
+    <section class="module an-reveal" id="mod-topic-table">
+      <h2>Topics by Astrologer</h2>
+      <p class="mod-sub">Share of each astrologer's conversations.</p>
       <div class="table-wrap">
         <table id="topic-table">
           <thead><tr id="topic-thead-row"></tr></thead>
@@ -199,7 +255,7 @@
   </section>
 
   <footer class="main-footer">
-    <p>Daily snapshot at 02:00 IST · Pinot (funnel, installs) + Yukti (conversations, repeat) · Claude (topics) · <a href="#" id="raw-link">raw JSON</a> · <a href="queries.md">queries reference</a></p>
+    <p>Daily snapshot at 02:00 IST · Pinot (funnel, installs) + Yukti (conversations, repeat) · Claude (conversation analysis, hourly) · <a href="#" id="raw-link">raw JSON</a> · <a href="queries.md">queries reference</a></p>
   </footer>
 </div>
 
