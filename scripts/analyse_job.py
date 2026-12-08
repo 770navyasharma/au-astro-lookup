@@ -131,14 +131,15 @@ def main():
         old = (live.get("analysis") or {}) if live.get("date") == today else {}
         age_h = (now - dt.datetime.fromisoformat(live["digest_at"])).total_seconds() / 3600 \
             if live.get("date") == today and live.get("digest_at") else 99
-        if old.get("digest") and block["total"] < old.get("digest_total", 0) * 1.15 and age_h < 3:
+        read = block["total"] - block["untagged"]   # refresh the read-out as more chats get read, not as the day grows
+        if old.get("digest") and read < old.get("digest_total", 0) * 1.15 and age_h < 3:
             block["digest"], block["digest_total"], digest_at = old["digest"], old["digest_total"], live["digest_at"]
         else:
             try:
                 block["digest"] = analyser.day_digests(block, recs, today + " (so far)") if block["total"] else {}
             except analyser.OutOfFreeQuota:
                 block["digest"] = old.get("digest") or {}
-            block["digest_total"], digest_at = block["total"], now.isoformat()
+            block["digest_total"], digest_at = read, now.isoformat()
         changes["live"] = {"date": today, "updated_at": now.isoformat(), "digest_at": digest_at,
                            "yukti": {k: y.get(k) for k in ("stats", "totals", "avg_duration")},
                            "analysis": block, "cache": cache}
@@ -147,7 +148,8 @@ def main():
         done = {}
         first = max(drive_sync.FIRST_DATE, (now.date() - dt.timedelta(days=BACKFILL_DAYS)).isoformat())
         pending = sorted((d for d, snap in (store.get("dates") or {}).items()
-                          if d >= first and not snap.get("analysis")), reverse=True)
+                          if d >= first and (not snap.get("analysis") or (snap["analysis"].get("total") and not snap["analysis"].get("digest")))),
+                         reverse=True)
         for d in pending:
             if time.time() > deadline or (analyser._llm and len(analyser._llm.exhausted) >= len(analyser.LLM_MODELS)):
                 break
@@ -158,8 +160,11 @@ def main():
             dlabels = label_with_cache(drecs, dcache, deadline)
             if drecs and sum(1 for x in dlabels if x) >= DONE_SHARE * len(drecs):
                 done[d] = analyser.finish_day(drecs, dlabels, d)
-                caches.pop(d, None)
-                print(f"  {d} done")
+                if done[d].get("digest") or not done[d].get("total"):
+                    caches.pop(d, None)
+                    print(f"  {d} done")
+                else:   # labels kept, read-out retried next run from the cache (no re-labelling)
+                    print(f"  {d} labelled, read-out waits for free allowance")
             else:
                 break   # allowance or time ran out mid-day; resume here next run
         changes["label_cache"] = {d: c for d, c in caches.items() if d >= first}
