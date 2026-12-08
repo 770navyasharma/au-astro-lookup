@@ -36,7 +36,7 @@
   <header class="main-header">
     <div class="header-left">
       <h1>AI Astro Lookup</h1>
-      <p class="sub">Funnel · entry-points · conversation analyser · alerts · App + Web</p>
+      <p class="sub">Pulse · funnel · entry points · conversation analyser · App + Web</p>
     </div>
     <div class="header-right">
       <button type="button" id="theme-toggle" class="theme-toggle" title="Toggle light/dark">
@@ -87,7 +87,8 @@
 
   <!-- ============ DASHBOARD TABS ============ -->
   <nav class="dash-tabs" role="tablist">
-    <button class="dash-tab active" data-tab="overview">Overview</button>
+    <button class="dash-tab active" data-tab="pulse">Pulse <span class="tab-dot" id="pulse-dot"></span></button>
+    <button class="dash-tab" data-tab="overview">Overview</button>
     <button class="dash-tab" data-tab="ranking">Funnel Ranking</button>
     <button class="dash-tab" data-tab="trends">Day-wise Trends</button>
     <button class="dash-tab" data-tab="ep-deep">Entry Points</button>
@@ -95,8 +96,53 @@
   </nav>
 
   <!-- ============ TAB: OVERVIEW ============ -->
-  <section class="tab-panel active" data-tab="overview">
-    <section class="alerts-strip" id="alerts-strip" hidden></section>
+  <!-- ============ TAB: PULSE ============ -->
+  <section class="tab-panel active" data-tab="pulse">
+    <div class="pl-bar">
+      <span class="pl-bar-label">Compare with</span>
+      <div class="seg" id="pl-compare"></div>
+      <span class="pl-bar-label">Metric</span>
+      <div class="seg" id="pl-metric"></div>
+      <span class="pl-bar-note" id="pl-compare-note"></span>
+    </div>
+
+    <h2 class="pl-heading" id="pl-heading">—</h2>
+    <p class="pl-subheading" id="pl-subheading"></p>
+    <div class="pl-scenarios" id="pl-scenarios"></div>
+    <p class="pl-status"><span class="an-dot" id="pl-dot"></span><span id="pl-status"></span></p>
+
+    <section class="module" id="pl-today-mod">
+      <div class="pl-mod-head"><h2>Today so far</h2><span class="pl-pill" id="pl-today-pill"></span></div>
+      <p class="mod-sub" id="pl-today-sub"></p>
+      <div class="pl-today-stats" id="pl-today-stats"></div>
+      <div class="chart-wrap"><canvas id="chart-pl-today"></canvas></div>
+    </section>
+
+    <section class="module">
+      <div class="pl-mod-head"><h2>This month, running total</h2></div>
+      <p class="mod-sub" id="pl-month-sub"></p>
+      <div class="chart-wrap tall"><canvas id="chart-pl-month"></canvas></div>
+    </section>
+
+    <section class="module">
+      <div class="pl-mod-head"><h2 id="pl-day-title">The day against usual</h2></div>
+      <p class="mod-sub" id="pl-day-sub"></p>
+      <div class="pl-grid" id="pl-grid"></div>
+    </section>
+
+    <section class="module">
+      <div class="pl-mod-head"><h2 id="pl-cmp-title">Compared with</h2></div>
+      <div class="table-wrap"><table class="pl-table" id="pl-cmp-table"></table></div>
+    </section>
+
+    <section class="module">
+      <div class="pl-mod-head"><h2>Where the change came from</h2><div class="seg" id="pl-dim"></div></div>
+      <div class="pl-callout" id="pl-callout"></div>
+      <div class="table-wrap"><table class="pl-table" id="pl-dim-table"></table></div>
+    </section>
+  </section>
+
+  <section class="tab-panel hidden" data-tab="overview">
     <section class="kpi-grid" id="kpi-grid"></section>
 
     <section class="module" id="mod-astro">
@@ -153,7 +199,7 @@
 
     <section class="module" id="mod-ma">
       <h2>How Averages Are Moving</h2>
-      <p class="mod-sub">Daily value with its 7-day moving average. Dots mark days with an alert. Follows the All / App / Web switch.</p>
+      <p class="mod-sub">Daily value with its 7-day moving average. Big dots mark days 25% or more below the 7 days before. Follows the All / App / Web switch.</p>
       <div class="stage-chooser" id="ma-chooser"></div>
       <div class="chart-wrap tall"><canvas id="chart-ma"></canvas></div>
       <p class="caveat" id="ma-caveat"></p>
@@ -255,7 +301,7 @@
   </section>
 
   <footer class="main-footer">
-    <p>Daily snapshot at 02:00 IST · Pinot (funnel, installs) + Yukti (conversations, repeat) · Claude (conversation analysis, hourly) · <a href="#" id="raw-link">raw JSON</a> · <a href="queries.md">queries reference</a></p>
+    <p>Daily snapshot at 02:00 IST · Pinot (funnel, installs) + Yukti (conversations, repeat) · free open models via Groq (conversation analysis, hourly) · <a href="#" id="raw-link">raw JSON</a> · <a href="queries.md">queries reference</a></p>
   </footer>
 </div>
 

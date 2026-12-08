@@ -1,32 +1,39 @@
 """
-Conversation Analyser.
+Conversation Analyser, on FREE open models.
 
-For every Yukti conversation, Claude reads the chat and returns labels only:
+For every Yukti conversation an open model reads the chat and returns labels only:
 topic, mood, issues the user ran into, language style, and an estimate of gender
-and age group (only from what the user says, e.g. a date of birth for kundli or
-Hindi verb forms; "unknown" otherwise). The code adds talk stats (duration, turns).
+and age group (only from what the user says; "unknown" otherwise). The code adds
+talk stats (duration, turns). Everything is rolled up into counts: no conversation
+text, names, phone numbers or ids are saved anywhere.
 
-Then everything is rolled up into counts. No conversation text, names, phone
-numbers or ids are saved anywhere; the per-day AI digest is written from the
-counts plus Yukti's short summaries and is told to leave out personal details.
-
-Env:
-  ANTHROPIC_API_KEY   from astro-config.json in Drive (drive_sync.py secrets)
-  TOPIC_MODEL         per-conversation labels, default claude-haiku-5-5
-  DIGEST_MODEL        day / range summaries, default claude-sonnet-5-5
+Works with any OpenAI-compatible chat endpoint:
+  - Groq free tier (default): LLM_API_KEY from console.groq.com, no card needed.
+    Groq keeps no inference data by default.
+  - Ollama (inside a GitHub Action or on a Mac): LLM_BASE_URL=http://localhost:11434/v1
+Env (from astro-config.json in Drive):
+  LLM_API_KEY     Groq key (not needed for Ollama)
+  LLM_BASE_URL    default https://api.groq.com/openai/v1
+  LLM_MODELS      comma-separated, tried in order; when one uses up its daily free
+                  allowance the next is used.
 """
 import json
 import os
 import random
 import re
+import time
 from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor
 
-TOPIC_MODEL = os.environ.get("TOPIC_MODEL", "claude-haiku-5-5")
-DIGEST_MODEL = os.environ.get("DIGEST_MODEL", "claude-sonnet-5-5")
-BATCH_SIZE = 15
-WORKERS = int(os.environ.get("TOPIC_WORKERS", "4"))
-HEAD_CHARS, TAIL_CHARS = 1800, 600
+import requests
+
+LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://api.groq.com/openai/v1").rstrip("/")
+LLM_MODELS = [m.strip() for m in os.environ.get(
+    "LLM_MODELS", "openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b").split(",") if m.strip()]
+BATCH_SIZE = int(os.environ.get("LLM_BATCH", "10"))
+MIN_GAP_SEC = float(os.environ.get("LLM_MIN_GAP_SEC", "8"))   # pacing per model (free tokens/minute)
+# Free tiers cap tokens per day, so each chat is kept short: Yukti's summary plus the
+# start and end of the chat (where the question and any problem usually show).
+HEAD_CHARS, TAIL_CHARS = 500, 300
 
 TOPICS = {
     "love_marriage":   ("Love & marriage",   "marriage timing, rishta/match, kundli milan, love life, partner, divorce, relationship problems"),
@@ -118,29 +125,105 @@ def conversation_record(c: dict, platform: str, astrologer: str, ctype: str, dur
         "duration": int(duration or 0),
         "turns": len(user_msgs),
         "user_chars": sum(len(u) for u in user_msgs),
-        "summary": _clean(summary)[:600],
+        "summary": _clean(summary)[:400],
         "text": _clean(transcript),
     }
 
 
 def enabled() -> bool:
-    return bool(os.environ.get("ANTHROPIC_API_KEY"))
+    return bool(os.environ.get("LLM_API_KEY") or os.environ.get("LLM_BASE_URL"))
 
 
-def _client():
-    import anthropic
-    return anthropic.Anthropic()
+class OutOfFreeQuota(Exception):
+    """Every model has used up its free allowance for now. Work resumes next run."""
 
 
-def _call_json(client, model, system, user, schema, max_tokens=8000, effort="low"):
-    resp = client.messages.create(
-        model=model, max_tokens=max_tokens, system=system,
-        output_config={"effort": effort, "format": {"type": "json_schema", "schema": schema}},
-        messages=[{"role": "user", "content": user}],
-    )
-    if resp.stop_reason not in ("end_turn", "stop_sequence"):
-        raise RuntimeError(f"stopped: {resp.stop_reason}")
-    return json.loads(next((b.text for b in resp.content if b.type == "text"), "{}"))
+class LLM:
+    """OpenAI-compatible JSON chat with model fallback and free-tier pacing."""
+
+    def __init__(self):
+        self.s = requests.Session()
+        key = os.environ.get("LLM_API_KEY")
+        if key:
+            self.s.headers["Authorization"] = f"Bearer {key}"
+        self.exhausted = set()
+        self.last_call = {}
+        self.calls = 0
+        self.used_model = None
+
+    def _model(self) -> str:
+        left = [m for m in LLM_MODELS if m not in self.exhausted]
+        if not left:
+            raise OutOfFreeQuota()
+        return left[0]
+
+    def json(self, system: str, user: str, schema: dict, max_tokens: int = 3000) -> dict:
+        prompt = system + "\n\nReply with JSON only, matching this JSON schema:\n" + json.dumps(schema)
+        for _ in range(len(LLM_MODELS) * 3 + 2):
+            model = self._model()
+            gap = MIN_GAP_SEC - (time.time() - self.last_call.get(model, 0))
+            if gap > 0:
+                time.sleep(gap)
+            self.last_call[model] = time.time()
+            try:
+                r = self.s.post(f"{LLM_BASE_URL}/chat/completions", timeout=180, json={
+                    "model": model, "temperature": 0, "max_tokens": max_tokens,
+                    "response_format": {"type": "json_object"},
+                    "messages": [{"role": "system", "content": prompt}, {"role": "user", "content": user}],
+                })
+            except requests.RequestException as e:
+                print(f"  {model}: {type(e).__name__}, retrying")
+                time.sleep(5)
+                continue
+            if r.status_code == 429:
+                wait = float(r.headers.get("retry-after") or 60)
+                if wait > 90:  # daily allowance used up: move to the next model
+                    print(f"  {model}: free limit reached (resets in ~{int(wait / 60)} min), switching model")
+                    self.exhausted.add(model)
+                else:
+                    time.sleep(wait + 1)
+                continue
+            if r.status_code in (400, 404) and "model" in r.text.lower():
+                print(f"  {model}: not available ({r.status_code}), skipping")
+                self.exhausted.add(model)
+                continue
+            if r.status_code >= 500:
+                time.sleep(5)
+                continue
+            r.raise_for_status()
+            self.calls += 1
+            self.used_model = model
+            text = r.json()["choices"][0]["message"].get("content") or "{}"
+            text = text[text.find("{"): text.rfind("}") + 1] or "{}"
+            return json.loads(text)
+        raise RuntimeError("no usable model response")
+
+
+_llm = None
+
+
+def _client() -> LLM:
+    global _llm
+    if _llm is None:
+        _llm = LLM()
+    return _llm
+
+
+def model_name() -> str:
+    return (_llm and _llm.used_model) or (LLM_MODELS[0] if LLM_MODELS else "")
+
+
+def _norm_label(item: dict):
+    """Open models sometimes bend the schema; keep only valid values."""
+    t = item.get("topic")
+    if t not in TOPICS:
+        return None
+    pick = lambda v, ok, d: v if v in ok else d  # noqa: E731
+    return {"topic": t, "issues": sorted({i for i in (item.get("issues") or []) if i in ISSUES}),
+            "sentiment": pick(item.get("sentiment"), SENTIMENTS, "neutral"),
+            "language": pick(item.get("language"), LANGS, "other"),
+            "gender": pick(item.get("gender"), GENDERS, "unknown"),
+            "age_group": pick(item.get("age_group"), AGES, "unknown")}
 
 
 def _label_batch(client, recs: list) -> list:
@@ -148,16 +231,20 @@ def _label_batch(client, recs: list) -> list:
         f"### {i + 1}\n" + (f"Summary: {r['summary']}\n" if r["summary"] else "") + r["text"]
         for i, r in enumerate(recs))
     try:
-        data = _call_json(client, TOPIC_MODEL, SYSTEM_PROMPT, body, SCHEMA)
+        data = client.json(SYSTEM_PROMPT, body, SCHEMA, max_tokens=200 + 90 * len(recs))
+    except OutOfFreeQuota:
+        raise
     except Exception as e:
         print(f"  warning label batch: {type(e).__name__}: {e}")
         return [None] * len(recs)
     out = [None] * len(recs)
-    for item in data.get("items", []):
-        n = item.get("n", 0) - 1
-        if 0 <= n < len(recs) and item.get("topic") in TOPICS:
-            item.pop("n")
-            out[n] = item
+    for item in (data.get("items") or []) if isinstance(data, dict) else []:
+        try:
+            n = int(item.get("n", 0)) - 1
+        except (TypeError, ValueError, AttributeError):
+            continue
+        if 0 <= n < len(recs):
+            out[n] = _norm_label(item)
     return out
 
 
@@ -165,8 +252,18 @@ EMPTY_LABEL = {"topic": "no_content", "issues": [], "sentiment": "neutral", "lan
                "gender": "unknown", "age_group": "unknown"}
 
 
-def label_conversations(recs: list) -> list:
-    """A label dict (or None when the model gave no answer) per record."""
+_attempted = set()
+
+
+def last_attempted(rec: dict) -> bool:
+    """True if the model was actually asked about this record in this run (not skipped
+    because the allowance or time ran out)."""
+    return id(rec) in _attempted
+
+
+def label_conversations(recs: list, deadline: float = None) -> list:
+    """A label (or None when not done) per record. Stops quietly when the free allowance
+    runs out or the deadline (time.time()) passes; the rest wait for the next run."""
     labels = [None] * len(recs)
     todo = []
     for i, r in enumerate(recs):
@@ -174,13 +271,19 @@ def label_conversations(recs: list) -> list:
             labels[i] = dict(EMPTY_LABEL)  # user never said anything: no model call
         else:
             todo.append(i)
-    if todo:
-        client = _client()
-        batches = [todo[k:k + BATCH_SIZE] for k in range(0, len(todo), BATCH_SIZE)]
-        with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-            for b, res in zip(batches, pool.map(lambda b: _label_batch(client, [recs[i] for i in b]), batches)):
-                for i, lab in zip(b, res):
-                    labels[i] = lab
+    for k in range(0, len(todo), BATCH_SIZE):
+        if deadline and time.time() > deadline:
+            print("  run time budget reached, continuing next run")
+            break
+        b = todo[k:k + BATCH_SIZE]
+        try:
+            res = _label_batch(_client(), [recs[i] for i in b])
+        except OutOfFreeQuota:
+            print("  every model used its free allowance, continuing next run")
+            break
+        for i, lab in zip(b, res):
+            labels[i] = lab
+            _attempted.add(id(recs[i]))
     return labels
 
 
@@ -225,9 +328,6 @@ def labels_meta() -> dict:
     return {"topics": {k: v[0] for k, v in TOPICS.items()}, "issues": {k: v[0] for k, v in ISSUES.items()}}
 
 
-# ---------------------------------------------------------------------------
-# Digests (AI-written summaries)
-# ---------------------------------------------------------------------------
 DIGEST_SYSTEM = (
     "You are an analyst for Amar Ujala's AI astrologer product, writing for the product manager. "
     "From the aggregate numbers (and sample summaries, if given) write a short, specific read-out: "
@@ -292,29 +392,25 @@ def compact_stats(blocks: list, channel: str = "all") -> dict:
             "issues_by_topic": {k: dict(v) for k, v in issue_topic.items()}}
 
 
-def write_digest(stats: dict, context: str, samples: list = None) -> dict:
-    """Returns {headline, sections, actions, model} or None on failure."""
+def write_digest(stats: dict, context: str, samples: list = None):
+    """Returns {headline, sections, actions, model} or None."""
     user = f"{context}\n{DIGEST_SHAPE}\n\nNumbers:\n{json.dumps(stats, ensure_ascii=False)}"
     if samples:
         user += "\n\nSample conversation summaries (anonymised):\n" + "\n".join(f"- {s}" for s in samples)
     try:
-        d = _call_json(_client(), DIGEST_MODEL, DIGEST_SYSTEM, user, DIGEST_SCHEMA, max_tokens=8000, effort="medium")
-        d["model"] = DIGEST_MODEL
-        return d
+        d = _client().json(DIGEST_SYSTEM, user, DIGEST_SCHEMA, max_tokens=2500)
+    except OutOfFreeQuota:
+        raise
     except Exception as e:
         print(f"  warning digest: {type(e).__name__}: {e}")
         return None
-
-
-def analyse_day(recs: list, date: str, with_digest: bool = True) -> dict:
-    """Label and roll up one day's conversations, plus AI digests for all/app/web."""
-    labels = label_conversations(recs)
-    block = rollup(recs, labels)
-    block.update({"model": TOPIC_MODEL, "labels": labels_meta()})
-    print(f"  analysis: labelled {block['total'] - block['untagged']}/{block['total']} with {TOPIC_MODEL}")
-    if with_digest and block["total"]:
-        block["digest"] = day_digests(block, recs, date)
-    return block
+    if not isinstance(d, dict) or not d.get("headline"):
+        return None
+    return {"headline": str(d["headline"]),
+            "sections": [{"title": str(x.get("title", "")), "points": [str(p) for p in (x.get("points") or [])][:4]}
+                         for x in (d.get("sections") or []) if isinstance(x, dict)][:4],
+            "actions": [str(a) for a in (d.get("actions") or [])][:3],
+            "model": model_name()}
 
 
 def day_digests(block: dict, recs: list, date: str) -> dict:
@@ -324,8 +420,20 @@ def day_digests(block: dict, recs: list, date: str) -> dict:
         pool = [r["summary"] for r in recs if r["summary"] and (ch == "all" or r["platform"] == ch)]
         if not pool and ch != "all":
             continue
-        samples = rng.sample(pool, min(40, len(pool)))
-        d = write_digest(compact_stats([block], ch), f"Conversations on {date} (UTC day), channel: {ch}.", samples)
+        d = write_digest(compact_stats([block], ch), f"Conversations on {date} (UTC day), channel: {ch}.",
+                         rng.sample(pool, min(25, len(pool))))
         if d:
             out[ch] = d
     return out
+
+
+def finish_day(recs: list, labels: list, date: str, with_digest: bool = True) -> dict:
+    """Roll up a day's labelled conversations, plus AI read-outs for all/app/web."""
+    block = rollup(recs, labels)
+    block.update({"model": model_name(), "labels": labels_meta()})
+    if with_digest and block["total"]:
+        try:
+            block["digest"] = day_digests(block, recs, date)
+        except OutOfFreeQuota:
+            block["digest"] = {}
+    return block

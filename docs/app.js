@@ -1,7 +1,7 @@
 // =============================================================================
 // AI Astro Lookup Dashboard — v2.4 (tabbed)
 // Range / Day / Month views · tabs · KPI tiles · 10-stage ranking ·
-// Day-wise multi-select · Split · Full funnels · Conversation Analyser · Alerts · Light/Dark theme
+// Day-wise multi-select · Split · Full funnels · Pulse · Conversation Analyser · Light/Dark theme
 // =============================================================================
 
 const ENTRY_POINTS = {
@@ -72,7 +72,7 @@ const state = {
   cache: new Map(),
   view: "range",
   channel: "all",
-  tab: "overview",
+  tab: "pulse",
   selectedEps: new Set(["M", "B", "N", "Bn", "WBn", "WN"]),
   selectedAstros: null,   // null = all (lazy init on first render)
   dailyStages: new Set(["Entry"]),
@@ -975,7 +975,7 @@ async function runAnalyser(animate) {
     const A = aggregateAnalysis(blocks);
     if (!A.total) {
       reveal.forEach(el => el.classList.remove("pending"));
-      setStatus("stale", "No analysed conversations for this range yet", "Runs hourly once the Anthropic key is in astro-config.json");
+      setStatus("stale", "No analysed conversations for this range yet", "Runs hourly once LLM_API_KEY (free Groq key) is in astro-config.json");
       document.getElementById("an-readout-body").innerHTML = `<div class="an-empty">Nothing to read out yet.</div>`;
       document.getElementById("an-readout-badge").textContent = "";
       document.getElementById("an-readout-sub").textContent = "";
@@ -1026,7 +1026,7 @@ async function pollLive() {
 setInterval(pollLive, 5 * 60 * 1000);
 
 // =============================================================================
-// ALERTS + MOVING AVERAGES
+// MOVING AVERAGES
 // =============================================================================
 const MA_METRICS = [
   { key: "conversations", label: "Conversations", get: (s, ch) => { const st = (s.yukti || {}).stats || {}; return ch === "app" ? st.total_conversations_app : ch === "web" ? st.total_conversations_web : st.total_conversations; } },
@@ -1040,28 +1040,6 @@ const MA_METRICS = [
   { key: "installs", label: "App installs", get: s => ((s.pinot || {}).installs || {}).installs ?? null },
 ];
 state.maMetric = "conversations";
-function renderAlerts(dates) {
-  const el = document.getElementById("alerts-strip");
-  if (!el) return;
-  const all = (state.store && state.store.alerts) || {};
-  const day = [...dates].reverse().find(d => all[d] && all[d].length);
-  const latest = dates[dates.length - 1];
-  const list = (all[latest] || []).filter(a => state.channel === "all" || !/_(app|web)$/.test(a.metric) || a.metric.endsWith(state.channel));
-  if (!list.length) {
-    el.hidden = !day;
-    if (day) el.innerHTML = `<div class="alerts-head">No alerts for ${escapeHtml(latest)} · last alert on ${escapeHtml(day)}</div>`;
-    return;
-  }
-  el.hidden = false;
-  const unit = a => a.metric.startsWith("avg_call") ? fmtDurationText(a.value) : a.unit === "pts" ? fmtPct(a.value) : fmt(Math.round(a.value));
-  const avg = a => a.metric.startsWith("avg_call") ? fmtDurationText(a.avg7) : a.unit === "pts" ? fmtPct(a.avg7) : fmt(Math.round(a.avg7));
-  const word = { drop: "Drop", spike: "Spike", worse: "Worse" };
-  const shown = list.slice(0, 4), rest = list.slice(4);
-  el.innerHTML = `<div class="alerts-head">Alerts for ${escapeHtml(latest)} vs the 7 days before</div>` + shown.map(a =>
-    `<div class="alert ${a.severity}"><span class="sev">${word[a.kind] || a.kind}</span><span><strong>${escapeHtml(a.label)}</strong> ${unit(a)} (7-day avg ${avg(a)})</span>` +
-    `<span class="meta">${a.change > 0 ? "+" : ""}${a.change}${a.unit === "pts" ? " pts" : "%"}</span></div>`).join("") +
-    (rest.length ? `<div class="alerts-head">Also: ${rest.map(a => `${escapeHtml(a.label)} ${a.change > 0 ? "+" : ""}${a.change}${a.unit === "pts" ? " pts" : "%"}`).join(" · ")}</div>` : "");
-}
 function renderMA(dates, snaps) {
   const chooser = document.getElementById("ma-chooser");
   if (!chooser) return;
@@ -1075,10 +1053,11 @@ function renderMA(dates, snaps) {
   const vals = ext.map(d => { const v = m.get(state.store.dates[d] || {}, state.channel); return v == null ? null : Number(v); });
   const ma = vals.map((_, i) => { const w = vals.slice(Math.max(0, i - 6), i + 1).filter(v => v != null); return w.length >= 4 ? +(w.reduce((s, v) => s + v, 0) / w.length).toFixed(1) : null; });
   const off = ext.length - dates.length;
-  const alerts = (state.store && state.store.alerts) || {};
-  const metricMap = { conversations: state.channel === "all" ? "conversations" : `conversations_${state.channel}`, calls: "calls", chats: "chats",
-    avg_call: state.channel === "web" ? "avg_call_web_sec" : "avg_call_app_sec", users: "users", installs: "installs" };
-  const flagged = dates.map(d => (alerts[d] || []).some(a => a.metric === metricMap[m.key] && a.severity !== "info"));
+  // Mark days 25%+ below the average of the 7 days before them
+  const flagged = dates.map((d, i) => {
+    const j = i + off, prev = vals.slice(Math.max(0, j - 7), j).filter(v => v != null);
+    return vals[j] != null && prev.length >= 5 && vals[j] <= 0.75 * (prev.reduce((s, v) => s + v, 0) / prev.length);
+  });
   destroyChart("ma");
   const canvas = document.getElementById("chart-ma");
   if (!canvas) return;
@@ -1100,6 +1079,328 @@ function renderMA(dates, snaps) {
   document.getElementById("ma-caveat").textContent = lastMa != null && prevMa != null
     ? `7-day average is ${fmt(lastMa)} now vs ${fmt(prevMa)} a week earlier (${lastMa >= prevMa ? "+" : ""}${fmtPct(pctOf(lastMa - prevMa, prevMa))}).`
     : "Pick a longer range to compare week on week.";
+}
+
+// =============================================================================
+// PULSE: where are we heading, today so far, the day against usual
+// =============================================================================
+const WEEKDAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTH = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const PL_COMPARE = [
+  { key: "wd4", label: d => `Last 4 ${WEEKDAY[parseYMD(d).getDay()]}s` },
+  { key: "d7", label: () => "Last 7 days" },
+  { key: "m1", label: () => "Same date last month" },
+];
+// value getters, by channel
+const ch3 = (ch, all, app, web) => ch === "app" ? app : ch === "web" ? web : all;
+const PL_METRICS = [
+  { key: "conv", label: "Conversations", get: (s, ch) => { const st = (s.yukti || {}).stats; if (!st) return null; return ch3(ch, st.total_conversations, st.total_conversations_app, st.total_conversations_web); } },
+  { key: "calls", label: "Calls", get: (s, ch) => { const t = (s.yukti || {}).totals; if (!t) return null; return ch3(ch, (t.app_calls || 0) + (t.web_calls || 0), t.app_calls, t.web_calls); } },
+  { key: "chats", label: "Chats", get: (s, ch) => { const t = (s.yukti || {}).totals; if (!t) return null; return ch3(ch, (t.app_chats || 0) + (t.web_chats || 0), t.app_chats, t.web_chats); } },
+  { key: "users", label: "Unique users", sum: false, get: (s, ch) => { const st = (s.yukti || {}).stats; if (!st) return null; return ch3(ch, st.total_users, st.total_users_app, st.total_users_web); } },
+  { key: "installs", label: "App installs", get: s => ((s.pinot || {}).installs || {}).installs ?? null },
+];
+const PL_EXTRA = [
+  { key: "avgcall", label: "Avg call time", fmt: v => fmtDurationText(v), get: (s, ch) => { const d = (s.yukti || {}).avg_duration; if (!d) return null;
+      const sec = ch3(ch, (d.app_call_duration_total || 0) + (d.web_call_duration_total || 0), d.app_call_duration_total, d.web_call_duration_total);
+      const n = ch3(ch, (d.app_call_duration_count || 0) + (d.web_call_duration_count || 0), d.app_call_duration_count, d.web_call_duration_count);
+      return n ? sec / n : null; } },
+  { key: "unhappy", label: "Unhappy users", pts: true, lowerBetter: true, get: (s, ch) => anRate(s, ch, "negative") },
+  { key: "issue", label: "Chats with an issue", pts: true, lowerBetter: true, get: (s, ch) => anRate(s, ch, "with_issue") },
+  { key: "timeup", label: "Hit the time limit", pts: true, lowerBetter: true, get: (s, ch) => anFacet(s, ch, "issue", "time_limit") },
+];
+function anRate(s, ch, field) {
+  const a = s.analysis; if (!a) return null;
+  let n = 0, k = 0;
+  for (const r of a.rows || []) { if (ch !== "all" && r.platform !== ch) continue; if (r.topic === "no_content") continue; n += r.count; k += r[field] || 0; }
+  return n ? 100 * k / n : null;
+}
+function anFacet(s, ch, kind, key) {
+  const a = s.analysis; if (!a) return null;
+  let n = 0, k = 0;
+  for (const r of a.rows || []) { if (ch !== "all" && r.platform !== ch) continue; if (r.topic !== "no_content") n += r.count; }
+  for (const f of a.facets || []) { if (ch !== "all" && f.platform !== ch) continue; if (f.kind === kind && f.key === key) k += f.count; }
+  return n ? 100 * k / n : null;
+}
+state.plCompare = "wd4"; state.plMetric = "conv"; state.plDim = "platform";
+
+const D = d => state.store.dates[d];
+const addDays = (d, n) => { const x = parseYMD(d); x.setDate(x.getDate() + n); return fmtYMD(x); };
+const mean = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : null;
+const quant = (a, q) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); const i = (s.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo); };
+
+// Which earlier days make up "usual" for a day
+function compareDays(day, mode) {
+  const have = d => state.store.dates[d];
+  if (mode === "wd4") { const out = []; for (let k = 1; out.length < 4 && k <= 12; k++) { const d = addDays(day, -7 * k); if (have(d)) out.push(d); } return out; }
+  if (mode === "d7") { const out = []; for (let k = 1; k <= 7; k++) { const d = addDays(day, -k); if (have(d)) out.push(d); } return out; }
+  const x = parseYMD(day); const m = new Date(x.getFullYear(), x.getMonth() - 1, Math.min(x.getDate(), new Date(x.getFullYear(), x.getMonth(), 0).getDate()));
+  const d = fmtYMD(m); return have(d) ? [d] : [];
+}
+function usual(day, mode, getter) {
+  const days = compareDays(day, mode);
+  const vals = days.map(d => getter(D(d), state.channel)).filter(v => v != null);
+  return { value: mean(vals), days, n: vals.length };
+}
+function deltaHtml(v, base, opts = {}) {
+  if (v == null || base == null) return `<span class="flat">—</span>`;
+  if (opts.pts) {
+    const d = v - base, good = opts.lowerBetter ? d < 0 : d > 0;
+    if (Math.abs(d) < 0.05) return `<span class="flat">0 pts</span>`;
+    return `<span class="${good ? "up" : "down"}">${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(1)} pts</span>`;
+  }
+  if (!base) return `<span class="flat">new</span>`;
+  const p = 100 * (v - base) / base, good = opts.lowerBetter ? p < 0 : p > 0;
+  if (Math.abs(p) < 0.05) return `<span class="flat">0%</span>`;
+  return `<span class="${good ? "up" : "down"}">${p > 0 ? "+" : "−"}${Math.abs(p).toFixed(1)}%</span>`;
+}
+const fmtBig = n => n == null ? "—" : n >= 1e5 ? `${(n / 1e5).toFixed(2)}L` : fmt(Math.round(n));
+
+function segButtons(id, items, cur, onPick) {
+  const el = document.getElementById(id); if (!el) return;
+  el.innerHTML = items.map(i => `<button class="${i.key === cur ? "on" : ""}" data-k="${i.key}">${escapeHtml(i.label)}</button>`).join("");
+  el.querySelectorAll("button").forEach(b => b.addEventListener("click", () => onPick(b.dataset.k)));
+}
+
+function renderPulse() {
+  if (!state.store || !state.store.dates || !state.lastDates.length) return;
+  const day = state.lastDates[state.lastDates.length - 1];   // focus day = "To" of the main filter
+  const ch = state.channel;
+  const metric = PL_METRICS.find(m => m.key === state.plMetric);
+  const cmp = PL_COMPARE.find(c => c.key === state.plCompare);
+  segButtons("pl-compare", PL_COMPARE.map(c => ({ key: c.key, label: c.label(day) })), state.plCompare, k => { state.plCompare = k; renderPulse(); });
+  segButtons("pl-metric", PL_METRICS, state.plMetric, k => { state.plMetric = k; renderPulse(); });
+  const cdays = compareDays(day, state.plCompare);
+  document.getElementById("pl-compare-note").textContent = cdays.length
+    ? `${day} is compared with ${cmp.key === "m1" ? "the same date last month" : cmp.label(day)} (${cdays.map(d => parseYMD(d).getDate() + " " + MONTH[parseYMD(d).getMonth()].slice(0, 3)).join(", ")})${cdays.length > 1 ? ", averaged" : ""}. ${ch.toUpperCase()}.`
+    : `No earlier days to compare ${day} with yet.`;
+
+  // ---------- where the month is heading ----------
+  const all = Object.keys(state.store.dates).sort();
+  const x = parseYMD(day), y0 = x.getFullYear(), m0 = x.getMonth();
+  const monthDays = new Date(y0, m0 + 1, 0).getDate();
+  const mStart = fmtYMD(new Date(y0, m0, 1)), mEnd = fmtYMD(new Date(y0, m0, monthDays));
+  const g = s => metric.get(s, ch);
+  const lv = state.store.live;
+  const liveToday = lv && lv.yukti && lv.date === addDays(day, 1) && day === all[all.length - 1] ? lv : null;
+  const inMonth = all.filter(d => d >= mStart && d <= day);
+  const mtd = inMonth.reduce((s, d) => s + (g(D(d)) || 0), 0);
+  // the rest of the month: each remaining day like recent same weekdays
+  const before = all.filter(d => d <= day);
+  const sameWd = (wd) => before.filter(d => parseYMD(d).getDay() === wd).slice(-8).map(d => g(D(d))).filter(v => v != null);
+  const last28 = before.slice(-28).map(d => g(D(d))).filter(v => v != null);
+  let pess = 0, base = 0, opt = 0, remaining = 0;
+  for (let k = 1; ; k++) {
+    const d = addDays(day, k); if (d > mEnd) break;
+    remaining++;
+    let v = sameWd(parseYMD(d).getDay()); if (v.length < 3) v = last28;
+    if (!v.length) continue;
+    pess += quant(v, 0.25); base += mean(v.slice(-4)); opt += quant(v, 0.75);
+  }
+  const prevStart = fmtYMD(new Date(y0, m0 - 1, 1)), prevEnd = fmtYMD(new Date(y0, m0, 0));
+  const prevDays = all.filter(d => d >= prevStart && d <= prevEnd);
+  const prevTotal = prevDays.reduce((s, d) => s + (g(D(d)) || 0), 0);
+  const prevFull = prevDays.length >= new Date(y0, m0, 0).getDate() - 1;
+  const noun = metric.label.toLowerCase();
+  const summable = metric.sum !== false;
+  if (summable && remaining >= 0) {
+    document.getElementById("pl-heading").innerHTML = remaining
+      ? `${MONTH[m0]} is heading for <span class="hl">${fmtBig(mtd + base)}</span> ${escapeHtml(noun)}.`
+      : `${MONTH[m0]} finished at <span class="hl">${fmtBig(mtd)}</span> ${escapeHtml(noun)}.`;
+    document.getElementById("pl-subheading").innerHTML = `${fmt(mtd)} so far in ${inMonth.length} day${inMonth.length === 1 ? "" : "s"}` +
+      (prevTotal ? ` · ${MONTH[(m0 + 11) % 12]} ${prevFull ? "finished at" : "had"} ${fmt(prevTotal)} (${deltaHtml(mtd + base, prevTotal)} if the baseline holds)` : "");
+    const sc = [
+      { t: "Pessimistic", v: mtd + pess, d: "The rest of the month runs like the weaker quarter of recent same weekdays." },
+      { t: "Baseline", v: mtd + base, d: "The rest of the month runs like the average of the last 4 same weekdays.", cls: "base" },
+      { t: "Optimistic", v: mtd + opt, d: "The rest of the month runs like the stronger quarter of recent same weekdays." },
+    ];
+    document.getElementById("pl-scenarios").innerHTML = remaining ? sc.map(c =>
+      `<div class="pl-sc ${c.cls || ""}"><div class="t">${c.t}</div><div class="v">${fmtBig(c.v)}${prevTotal ? `<small>${deltaHtml(c.v, prevTotal)}</small>` : ""}</div><div class="d">${c.d}${prevTotal ? ` Compared with ${MONTH[(m0 + 11) % 12]}.` : ""}</div></div>`).join("") : "";
+  } else {
+    document.getElementById("pl-heading").innerHTML = `${escapeHtml(metric.label)}: ${fmtBig(g(D(day)))} on ${day}`;
+    document.getElementById("pl-subheading").textContent = "Unique users can't be added up across days, so there's no month projection for this one.";
+    document.getElementById("pl-scenarios").innerHTML = "";
+  }
+  const lastFull = all[all.length - 1];
+  const fresh = lv && lv.updated_at && (Date.now() - new Date(lv.updated_at).getTime()) < 2 * 3600e3;
+  document.getElementById("pl-dot").className = "an-dot " + (fresh ? "live" : "stale");
+  const pd = document.getElementById("pulse-dot"); if (pd) pd.className = "tab-dot" + (fresh ? " live" : "");
+  document.getElementById("pl-status").textContent = `Full days through ${lastFull}` +
+    (lv && lv.updated_at ? ` · today updated ${fmtIST(lv.updated_at)}` : " · today's hourly updates start after the first hourly run") +
+    (day !== lastFull ? ` · showing ${day} (change it with the To date)` : "");
+
+  renderPulseToday(liveToday, cmp);
+  renderPulseMonth(metric, all, day, mStart, mEnd, prevStart, prevEnd, base, remaining, summable);
+  renderPulseDay(day, cdays, cmp);
+  renderPulseCompare(day, metric);
+  renderPulseDims(day, cdays, cmp);
+}
+
+function renderPulseToday(lv, cmp) {
+  const mod = document.getElementById("pl-today-mod");
+  const hourly = (state.store.hourly || {});
+  const today = lv ? lv.date : null;
+  if (!lv || !hourly[today]) { mod.hidden = true; destroyChart("pl-today"); return; }
+  mod.hidden = false;
+  const ch = state.channel, metric = PL_METRICS.find(m => m.key === state.plMetric);
+  const hk = { conv: ch3(ch, "c", "ca", "cw"), calls: ch3(ch, "calls", "ac", "wc"), chats: ch3(ch, "chats", "ah", "wh"), users: "u" }[metric.key] || ch3(ch, "c", "ca", "cw");
+  const mlabel = metric.key === "installs" ? "Conversations" : metric.label;
+  const hours = Object.keys(hourly[today]).sort();
+  const lastH = hours[hours.length - 1];
+  const cdays = compareDays(today, state.plCompare).filter(d => hourly[d]);
+  const atHour = (d, h) => { const hh = hourly[d] || {}; const ks = Object.keys(hh).filter(k => k <= h).sort(); return ks.length ? hh[ks[ks.length - 1]][hk] : null; };
+  const nowV = hourly[today][lastH][hk];
+  const usualNow = mean(cdays.map(d => atHour(d, lastH)).filter(v => v != null));
+  const usualDay = mean(cdays.map(d => { const v = D(d) && metric.get(D(d), ch); return v; }).filter(v => v != null));
+  const share = usualNow && usualDay ? usualNow / usualDay : null;
+  const istLabel = h => { const t = (Number(h) * 60 + 330) % 1440; return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
+  document.getElementById("pl-today-pill").textContent = `live · ${fmtIST(lv.updated_at)}`;
+  document.getElementById("pl-today-pill").className = "pl-pill live";
+  document.getElementById("pl-today-sub").textContent = `Yukti day ${today} (UTC, starts 05:30 IST) up to ${istLabel(lastH)} IST, against ${cmp.label(today)} at the same time. ${cdays.length} of ${compareDays(today, state.plCompare).length || 4} comparison days have hourly data so far.`;
+  const cells = [
+    { k: `${mlabel} so far`, v: fmt(nowV), s: usualNow != null ? `${deltaHtml(nowV, usualNow)} against usual ${fmt(Math.round(usualNow))} by ${istLabel(lastH)} IST` : "Usual-by-this-hour appears once comparison days have hourly data" },
+    { k: "Day likely ends near", v: share ? fmt(Math.round(nowV / share)) : "—", s: share ? `at the usual pace (${Math.round(100 * share)}% of a day is in by now)` : "Needs hourly history" },
+  ];
+  document.getElementById("pl-today-stats").innerHTML = cells.map(c => `<div class="pl-cell"><div class="k">${c.k}</div><div class="v">${c.v}</div><div class="s">${c.s}</div></div>`).join("");
+  const H = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
+  const todayLine = H.map(h => h <= lastH ? atHour(today, h) : null);
+  const usualLine = H.map(h => { const v = cdays.map(d => atHour(d, h)).filter(v => v != null); return v.length ? Math.round(mean(v)) : null; });
+  destroyChart("pl-today");
+  state.charts["pl-today"] = new Chart(document.getElementById("chart-pl-today"), {
+    type: "line",
+    data: { labels: H.map(istLabel), datasets: [
+      { label: `${cmp.label(today)}, average`, data: usualLine, borderColor: cssVar("--muted"), borderDash: [6, 5], borderWidth: 2, pointRadius: 0, tension: 0.3, spanGaps: true },
+      { label: "Today", data: todayLine, borderColor: "#C8102E", backgroundColor: "#C8102E18", fill: true, borderWidth: 3, pointRadius: todayLine.map((v, i) => H[i] === lastH ? 5 : 0), tension: 0.3, spanGaps: true },
+    ] },
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+      plugins: { legend: { position: "top", align: "start", labels: { font: { family: "Inter", size: 12 }, usePointStyle: true, boxWidth: 10 } }, tooltip: tooltipCfg() },
+      scales: { x: { grid: { display: false }, ticks: { font: { family: "JetBrains Mono", size: 11 }, color: cssVar("--muted"), maxTicksLimit: 9 } },
+        y: { beginAtZero: true, grid: { color: cssVar("--grid") }, ticks: { font: { family: "JetBrains Mono", size: 11 }, color: cssVar("--muted") } } } },
+  });
+}
+
+function renderPulseMonth(metric, all, day, mStart, mEnd, prevStart, prevEnd, base, remaining, summable) {
+  const ch = state.channel, g = s => metric.get(s, ch);
+  const x = parseYMD(day), n = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate();
+  const labels = Array.from({ length: n }, (_, i) => i + 1);
+  const cum = (start, end) => { let t = 0; const out = []; for (let i = 0; i < n; i++) { const d = addDays(start, i); if (d > end || !state.store.dates[d]) { out.push(null); continue; } t += g(D(d)) || 0; out.push(summable ? t : g(D(d))); } return out; };
+  const thisM = cum(mStart, day);
+  const prevM = cum(prevStart, prevEnd);
+  // baseline projection from the last real point to month end
+  const proj = labels.map(() => null);
+  const lastIdx = thisM.map((v, i) => v != null ? i : -1).filter(i => i >= 0).pop();
+  if (summable && remaining && lastIdx != null) {
+    proj[lastIdx] = thisM[lastIdx];
+    const perDay = base / remaining;
+    for (let i = lastIdx + 1; i < n; i++) proj[i] = Math.round(proj[i - 1] + perDay);
+  }
+  document.getElementById("pl-month-sub").textContent = summable
+    ? `${metric.label} added up day by day. Dashed is last month; dotted is the baseline projection to month end. ${state.channel.toUpperCase()}.`
+    : `${metric.label} per day this month against last month.`;
+  destroyChart("pl-month");
+  state.charts["pl-month"] = new Chart(document.getElementById("chart-pl-month"), {
+    type: "line",
+    data: { labels, datasets: [
+      { label: "Last month", data: prevM, borderColor: cssVar("--muted"), borderDash: [6, 5], borderWidth: 2, pointRadius: 0, tension: 0.2, spanGaps: true },
+      { label: "Baseline projection", data: proj, borderColor: "#C8102E", borderDash: [2, 4], borderWidth: 2, pointRadius: 0, tension: 0, spanGaps: false },
+      { label: "This month", data: thisM, borderColor: "#C8102E", backgroundColor: "#C8102E14", fill: true, borderWidth: 3, pointRadius: thisM.map((v, i) => i === lastIdx ? 5 : 0), tension: 0.2 },
+    ] },
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+      plugins: { legend: { position: "top", align: "start", labels: { font: { family: "Inter", size: 12 }, usePointStyle: true, boxWidth: 10 } },
+        tooltip: { ...tooltipCfg(), callbacks: { title: c => `Day ${c[0].label}` } } },
+      scales: { x: { grid: { display: false }, ticks: { font: { family: "JetBrains Mono", size: 11 }, color: cssVar("--muted") } },
+        y: { beginAtZero: true, grid: { color: cssVar("--grid") }, ticks: { callback: v => fmtBig(v), font: { family: "JetBrains Mono", size: 11 }, color: cssVar("--muted") } } } },
+  });
+}
+
+function renderPulseDay(day, cdays, cmp) {
+  const ch = state.channel;
+  const items = PL_METRICS.concat(PL_EXTRA);
+  document.getElementById("pl-day-title").textContent = `${WEEKDAY[parseYMD(day).getDay()]} ${parseYMD(day).getDate()} ${MONTH[parseYMD(day).getMonth()]} against usual`;
+  document.getElementById("pl-day-sub").textContent = `Each number against ${cmp.key === "m1" ? "the same date last month" : cmp.label(day)}. Green is better, red is worse.`;
+  document.getElementById("pl-grid").innerHTML = items.map(m => {
+    const v = m.get(D(day), ch); const u = usual(day, state.plCompare, m.get).value;
+    if (v == null && u == null) return "";
+    const f = m.fmt || (m.pts ? (z => z == null ? "—" : fmtPct(z)) : (z => z == null ? "—" : fmt(Math.round(z))));
+    return `<div class="pl-cell"><div class="k">${m.label}</div><div class="v">${f(v)}</div><div class="s">${deltaHtml(v, u, m)} against usual ${f(u)}${m.lowerBetter ? " (lower is better)" : ""}</div></div>`;
+  }).join("");
+}
+
+function renderPulseCompare(day, metric) {
+  const ch = state.channel, g = metric.get, v = g(D(day), ch);
+  const wd = WEEKDAY[parseYMD(day).getDay()];
+  const all = Object.keys(state.store.dates).sort().filter(d => d < day);
+  const avgOf = days => mean(days.map(d => g(D(d), ch)).filter(z => z != null));
+  const wd13 = all.filter(d => parseYMD(d).getDay() === parseYMD(day).getDay() && d >= addDays(day, -91));
+  const rows = [
+    { l: `Last 4 ${wd}s, average`, days: compareDays(day, "wd4") },
+    { l: `${wd}s in the last 3 months, average`, days: wd13 },
+    { l: "Every day of the last 4 weeks, average", days: all.filter(d => d >= addDays(day, -28)) },
+    { l: "Last 7 days, average", days: compareDays(day, "d7") },
+    { l: "Same date last month", days: compareDays(day, "m1") },
+  ];
+  document.getElementById("pl-cmp-title").textContent = `${metric.label} on ${day} compared with`;
+  document.getElementById("pl-cmp-table").innerHTML = `<thead><tr><th>${escapeHtml(metric.label)} compared with</th><th class="num">Usual</th><th class="num">${day}</th><th class="num">Day against it</th></tr></thead><tbody>` +
+    rows.map(r => {
+      const u = avgOf(r.days);
+      const diff = v != null && u != null ? v - u : null;
+      return `<tr><td>${escapeHtml(r.l)}<span class="note">${r.days.length} day${r.days.length === 1 ? "" : "s"} of data</span></td><td class="num">${u == null ? "—" : fmt(Math.round(u))}</td><td class="num">${v == null ? "—" : fmt(v)}</td>` +
+        `<td class="num"><span class="pl-bigdelta ${diff == null ? "flat" : diff >= 0 ? "up" : "down"}">${diff == null ? "—" : (diff >= 0 ? "+" : "−") + fmt(Math.abs(Math.round(diff)))}</span><span class="sub">${deltaHtml(v, u)}</span></td></tr>`;
+    }).join("") + "</tbody>";
+}
+
+function dimRows(snap, dim) {
+  // {label: {conv, calls, chats}} for a day, honouring the channel filter
+  const ch = state.channel, out = {};
+  const add = (k, calls, chats) => { const o = out[k] = out[k] || { calls: 0, chats: 0 }; o.calls += calls || 0; o.chats += chats || 0; };
+  const y = snap.yukti || {};
+  if (dim === "platform" || dim === "type") {
+    const t = y.totals || {};
+    for (const p of ["app", "web"]) {
+      if (ch !== "all" && ch !== p) continue;
+      if (dim === "platform") add(p === "app" ? "App" : "Web", t[`${p}_calls`], t[`${p}_chats`]);
+      else { add("Calls", t[`${p}_calls`], 0); add("Chats", 0, t[`${p}_chats`]); }
+    }
+  } else if (dim === "astro") {
+    for (const a of y.astrologers || []) { if (ch !== "all" && a.platform !== ch) continue; add(a.name, a.calls, a.chats); }
+  } else if (dim === "ep") {
+    for (const [ep, meta] of Object.entries(ENTRY_POINTS)) {
+      if (ch !== "all" && meta.channel !== ch) continue;
+      const e = ((snap.pinot || {})[`ep_${ep}_id`] || {}).entries;
+      if (e != null) add(meta.title, e, 0);
+    }
+  } else if (dim === "topic") {
+    const a = snap.analysis; if (!a) return out;
+    const lab = (a.labels || {}).topics || {};
+    for (const r of a.rows || []) { if (ch !== "all" && r.platform !== ch) continue; if (r.topic === "no_content") continue; add(lab[r.topic] || r.topic, r.type === "call" ? r.count : 0, r.type === "call" ? 0 : r.count); }
+  }
+  return out;
+}
+function renderPulseDims(day, cdays, cmp) {
+  const dims = [{ key: "platform", label: "Platform" }, { key: "type", label: "Call / chat" }, { key: "ep", label: "Entry point" }, { key: "astro", label: "Astrologer" }, { key: "topic", label: "Topic" }];
+  segButtons("pl-dim", dims, state.plDim, k => { state.plDim = k; renderPulseDims(day, cdays, cmp); });
+  const dim = state.plDim, isEp = dim === "ep";
+  const today = dimRows(D(day), dim);
+  const base = {}; for (const d of cdays) for (const [k, v] of Object.entries(dimRows(D(d), dim))) { const b = base[k] = base[k] || { calls: 0, chats: 0 }; b.calls += v.calls / cdays.length; b.chats += v.chats / cdays.length; }
+  const keys = Array.from(new Set(Object.keys(today).concat(Object.keys(base))));
+  const tot = o => o ? o.calls + o.chats : 0;
+  const rows = keys.map(k => ({ k, v: tot(today[k]), u: tot(base[k]), t: today[k] || { calls: 0, chats: 0 } })).sort((a, b) => b.v - a.v);
+  const V = rows.reduce((s, r) => s + r.v, 0), U = rows.reduce((s, r) => s + r.u, 0);
+  const moved = rows.filter(r => r.u || r.v).map(r => ({ ...r, d: r.v - r.u }));
+  const drop = [...moved].sort((a, b) => a.d - b.d)[0], rise = [...moved].sort((a, b) => b.d - a.d)[0];
+  const unit = isEp ? "entries" : "conversations";
+  const pct = (a, b) => b ? ` (${a >= b ? "+" : "−"}${Math.abs(100 * (a - b) / b).toFixed(0)}%)` : " (new)";
+  document.getElementById("pl-callout").innerHTML = !rows.length ? "No data for this breakdown." : `<ul>
+    <li>In total <strong>${fmt(V)}</strong> ${unit} against ${fmt(Math.round(U))} usual (${deltaHtml(V, U)}).</li>
+    ${drop && drop.d < 0 ? `<li>Biggest drop: <strong>${escapeHtml(drop.k)}</strong>, −${fmt(Math.round(-drop.d))}${pct(drop.v, drop.u)}.</li>` : ""}
+    ${rise && rise.d > 0 ? `<li>Biggest rise: <strong>${escapeHtml(rise.k)}</strong>, +${fmt(Math.round(rise.d))}${pct(rise.v, rise.u)}.</li>` : ""}</ul>`;
+  const head = isEp ? `<th class="num">Entries</th>` : `<th class="num">Calls</th><th class="num">Chats</th><th class="num">Total</th>`;
+  document.getElementById("pl-dim-table").innerHTML = `<thead><tr><th>${dims.find(d => d.key === dim).label}</th>${head}<th class="num">Share</th><th class="num">Usual</th><th class="num">Change</th></tr></thead><tbody>` +
+    rows.map(r => `<tr><td>${escapeHtml(r.k)}</td>${isEp ? `<td class="num">${fmt(r.v)}</td>` : `<td class="num">${fmt(r.t.calls)}</td><td class="num">${fmt(r.t.chats)}</td><td class="num">${fmt(r.v)}</td>`}` +
+      `<td class="num">${fmtPct(pctOf(r.v, V))}</td><td class="num">${fmt(Math.round(r.u))}</td>` +
+      `<td class="num"><span class="${r.v - r.u >= 0 ? "up" : "down"}">${r.v - r.u >= 0 ? "+" : "−"}${fmt(Math.abs(Math.round(r.v - r.u)))}</span><span class="sub">${deltaHtml(r.v, r.u)}</span></td></tr>`).join("") +
+    `<tr class="pl-total"><td><strong>Total</strong></td>${isEp ? `<td class="num"><strong>${fmt(V)}</strong></td>` : `<td></td><td></td><td class="num"><strong>${fmt(V)}</strong></td>`}<td class="num">100%</td><td class="num">${fmt(Math.round(U))}</td>` +
+    `<td class="num"><span class="${V - U >= 0 ? "up" : "down"}">${V - U >= 0 ? "+" : "−"}${fmt(Math.abs(Math.round(V - U)))}</span><span class="sub">${deltaHtml(V, U)}</span></td></tr></tbody>`;
 }
 
 // =============================================================================
@@ -1221,7 +1522,7 @@ function rerenderAll() {
   renderDailyChooser();
   renderDaily(state.lastDates, state.lastSnaps);
   renderEntryFunnels(agg);
-  renderAlerts(state.lastDates);
+  renderPulse();
   renderMA(state.lastDates, state.lastSnaps);
   freshness();
   runAnalyser(state.tab === "analyser");

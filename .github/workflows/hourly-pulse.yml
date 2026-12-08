@@ -1,7 +1,8 @@
-name: Live Conversation Analysis
+name: Hourly Pulse + Conversation Analysis
 
-# Every hour: analyse today's (UTC) conversations so far, so the Conversation
-# Analyser tab is never more than an hour behind. Each chat is analysed once.
+# Every hour: record today's running totals (Pulse tab) and analyse new conversations
+# with free open models (Groq free tier by default). Each chat is analysed once;
+# older days are back-filled as the free allowance permits.
 on:
   schedule:
     - cron: "10 * * * *"
@@ -17,7 +18,7 @@ concurrency:
 jobs:
   live:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
 
@@ -34,8 +35,8 @@ jobs:
           DRIVE_CONFIG_FILE_ID: ${{ secrets.DRIVE_CONFIG_FILE_ID }}
         run: python scripts/drive_sync.py secrets
 
-      - name: Analyse today so far
+      - name: Hourly totals + analyse conversations
         env:
           GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}
           DRIVE_DATA_FILE_ID: ${{ secrets.DRIVE_DATA_FILE_ID }}
-        run: python scripts/drive_sync.py live
+        run: python scripts/analyse_job.py
