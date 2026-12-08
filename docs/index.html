@@ -24,13 +24,7 @@
   <div class="gate-card">
     <h1>AI Astro Lookup</h1>
     <p class="gate-sub">Sign in to continue</p>
-    <form id="gate-form">
-      <input type="text" id="gate-user" autocomplete="username" placeholder="Username" autofocus
-             autocapitalize="off" autocorrect="off" spellcheck="false">
-      <input type="password" id="gate-pw" autocomplete="current-password" placeholder="Password"
-             autocapitalize="off" autocorrect="off" spellcheck="false">
-      <button type="submit">Sign in</button>
-    </form>
+    <button type="button" id="gate-google" class="gate-google">Sign in with Google</button>
     <p class="gate-err" id="gate-err"></p>
   </div>
 </div>
@@ -192,6 +186,8 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="config.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

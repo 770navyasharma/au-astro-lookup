@@ -24,8 +24,8 @@ html,body{margin:0;padding:0;background:var(--wash);color:var(--ink);font-family
 #gate-form{display:flex;flex-direction:column;gap:12px}
 #gate-user,#gate-pw{padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--wash);color:var(--ink);font-family:'Inter',sans-serif;font-size:15px}
 #gate-user:focus,#gate-pw:focus{outline:none;border-color:var(--au-red)}
-#gate-form button{padding:12px;background:var(--au-red);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;transition:opacity .15s}
-#gate-form button:hover{opacity:0.9}
+#gate-form button,.gate-google{width:100%;padding:12px;background:var(--au-red);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;transition:opacity .15s}
+#gate-form button:hover,.gate-google:hover{opacity:0.9}
 .gate-err{color:var(--au-red);font-size:13px;margin:12px 0 0;min-height:18px}
 
 /* ============ APP SHELL ============ */
