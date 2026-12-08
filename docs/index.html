@@ -36,7 +36,7 @@
   <header class="main-header">
     <div class="header-left">
       <h1>AI Astro Lookup</h1>
-      <p class="sub">Funnel · entry-points · duration · categories · installs · App + Web</p>
+      <p class="sub">Funnel · entry-points · duration · installs · App + Web</p>
     </div>
     <div class="header-right">
       <button type="button" id="theme-toggle" class="theme-toggle" title="Toggle light/dark">
@@ -91,7 +91,6 @@
     <button class="dash-tab" data-tab="ranking">Funnel Ranking</button>
     <button class="dash-tab" data-tab="trends">Day-wise Trends</button>
     <button class="dash-tab" data-tab="ep-deep">Entry Points</button>
-    <button class="dash-tab" data-tab="categories">Categories</button>
   </nav>
 
   <!-- ============ TAB: OVERVIEW ============ -->
@@ -170,18 +169,8 @@
     </section>
   </section>
 
-  <!-- ============ TAB: CATEGORIES ============ -->
-  <section class="tab-panel hidden" data-tab="categories">
-    <section class="module" id="mod-cats">
-      <h2>Top 10 Categories</h2>
-      <p class="mod-sub">LLM-tagged topics from Yukti conversations · <code>suggested_categories</code></p>
-      <div class="chart-wrap"><canvas id="chart-cats"></canvas></div>
-      <p class="caveat" id="cats-caveat"></p>
-    </section>
-  </section>
-
   <footer class="main-footer">
-    <p>Daily snapshot at 02:00 IST · Pinot (funnel, installs) + Yukti (conversations, categories, repeat) · <a href="#" id="raw-link">raw JSON</a> · <a href="queries.md">queries reference</a></p>
+    <p>Daily snapshot at 02:00 IST · Pinot (funnel, installs) + Yukti (conversations, repeat) · <a href="#" id="raw-link">raw JSON</a> · <a href="queries.md">queries reference</a></p>
   </footer>
 </div>
 

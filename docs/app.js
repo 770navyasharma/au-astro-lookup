@@ -1,7 +1,7 @@
 // =============================================================================
 // AI Astro Lookup Dashboard — v2.4 (tabbed)
 // Range / Day / Month views · tabs · KPI tiles · 10-stage ranking ·
-// Day-wise multi-select · Split · Full funnels · Categories · Light/Dark theme
+// Day-wise multi-select · Split · Full funnels · Light/Dark theme
 // =============================================================================
 
 const ENTRY_POINTS = {
@@ -204,7 +204,7 @@ async function loadRange(from, to) {
 // =============================================================================
 function emptyAgg() {
   return {
-    astrologers: {}, dur: { web: [], app: [], overall: [] }, pinot: {}, categories: {},
+    astrologers: {}, dur: { web: [], app: [], overall: [] }, pinot: {},
     totals: { app_calls: 0, app_chats: 0, web_calls: 0, web_chats: 0 },
     installs: 0, install_users: 0,
     // Range-level aggregates from Yukti stats block (API-filtered)
@@ -248,7 +248,6 @@ function aggregateSnaps(snaps) {
         agg.dur_totals.app_sec   += y.avg_duration.app_call_duration_total || 0;
         agg.dur_totals.app_count += y.avg_duration.app_call_duration_count || 0;
       }
-      for (const c of (y.categories || [])) agg.categories[c.name] = (agg.categories[c.name] || 0) + (c.count || 0);
       // Stats block: per-day aggregate using sum/sum formula for repeat %
       const st = y.stats || {};
       const t_overall = Number(st.total_conversations || 0);
@@ -643,33 +642,6 @@ function renderDaily(dates, snaps) {
 }
 
 // =============================================================================
-// CATEGORIES
-// =============================================================================
-function renderCategories(agg) {
-  const entries = Object.entries(agg.categories||{}).filter(([k])=>k && k!=="Uncategorized").sort((a,b)=>b[1]-a[1]).slice(0,10);
-  const caveat = document.getElementById("cats-caveat");
-  if (!entries.length) {
-    caveat.textContent = "No category data in snapshots yet. The Yukti pull now extracts `suggested_categories` — will fill once new snapshots run.";
-    destroyChart("cats"); return;
-  }
-  caveat.textContent = "";
-  destroyChart("cats");
-  const canvas = document.getElementById("chart-cats");
-  if (!canvas) return;
-  state.charts.cats = new Chart(canvas, {
-    type: "bar",
-    data: { labels: entries.map(([k])=>k), datasets:[{ label:"Conversations", data: entries.map(([,v])=>v), backgroundColor:"#6B4EFF", borderRadius:4 }] },
-    options: { indexAxis:"y", responsive:true, maintainAspectRatio:false,
-      plugins: { legend:{display:false}, tooltip: tooltipCfg() },
-      scales: {
-        x: { beginAtZero:true, grid:{color:cssVar("--grid")}, ticks:{font:{family:"JetBrains Mono",size:11}, color:cssVar("--muted")} },
-        y: { grid:{display:false}, ticks:{font:{family:"Inter",size:12,weight:"500"}, color:cssVar("--ink")} },
-      },
-    },
-  });
-}
-
-// =============================================================================
 // FULL EP FUNNELS (ep-deep tab)
 // =============================================================================
 function renderEntryPointControls() {
@@ -785,7 +757,6 @@ function rerenderAll() {
   renderSplit(agg);
   renderDailyChooser();
   renderDaily(state.lastDates, state.lastSnaps);
-  renderCategories(agg);
   renderEntryFunnels(agg);
   renderMeta(state.lastDates[0]||"", state.lastDates[state.lastDates.length-1]||"", state.lastSnaps);
 }

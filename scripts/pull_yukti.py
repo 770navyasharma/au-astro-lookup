@@ -97,7 +97,6 @@ def fetch_yukti_day(date: str) -> dict:
     # --- Page 1: stats block + pagination info + first batch ---
     first = _fetch(session, 1, date)
     stats_api_overall = first.get("stats", {}) or {}
-    suggested = first.get("suggested_categories", []) or []
     pagination = first.get("pagination", {}) or {}
     total_pages = max(int(pagination.get("total_pages") or 1), 1)
     api_total_count = int(pagination.get("total_count") or 0)
@@ -250,13 +249,6 @@ def fetch_yukti_day(date: str) -> dict:
         "repeat_percentage_web":   float(stats_api_web.get("repeat_percentage") or 0),
     }
 
-    # --- Top categories from Yukti's LLM-tagged suggested_categories ---
-    top_categories = []
-    for item in suggested:
-        n = (item.get("name") or "").strip()
-        if n:
-            top_categories.append({"name": n, "count": int(item.get("total") or 0)})
-
     print(f"  day={date}: overall {stats['total_conversations']}c/{stats['total_users']}u/{stats['repeat_percentage']}%r "
           f"| app {stats['total_conversations_app']}c/{stats['total_users_app']}u/{stats['repeat_percentage_app']}%r "
           f"| web {stats['total_conversations_web']}c/{stats['total_users_web']}u/{stats['repeat_percentage_web']}%r "
@@ -267,7 +259,6 @@ def fetch_yukti_day(date: str) -> dict:
         "astrologers": astrologers,
         "avg_duration": avg_duration,
         "totals": totals,
-        "categories": top_categories,
         "raw_count": stats["total_conversations"],
         "raw_count_app": totals["app_calls"] + totals["app_chats"],
         "raw_count_web": totals["web_calls"] + totals["web_chats"],
