@@ -1,0 +1,42 @@
+name: Hourly Pulse + Conversation Analysis
+
+# Every hour: record today's running totals (Pulse tab) and analyse new conversations
+# with free open models (Groq free tier by default). Each chat is analysed once;
+# older days are back-filled as the free allowance permits.
+on:
+  schedule:
+    - cron: "10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "snapshot"          # never write the Drive file at the same time as the daily job
+  cancel-in-progress: false
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Load keys from Google Drive
+        env:
+          GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}
+          DRIVE_CONFIG_FILE_ID: ${{ secrets.DRIVE_CONFIG_FILE_ID }}
+        run: python scripts/drive_sync.py secrets
+
+      - name: Hourly totals + analyse conversations
+        env:
+          GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}
+          DRIVE_DATA_FILE_ID: ${{ secrets.DRIVE_DATA_FILE_ID }}
+        run: python scripts/analyse_job.py

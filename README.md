@@ -84,8 +84,14 @@ frontend reads that file with the signed-in user's Google token.
   `astro-data.json` is shared with can read data; Google enforces this, not the browser.
 - **Data:** `astro-data.json` in Navya's Drive, shared with allowed emails (Viewer) and the
   service account (Editor). Never committed; `docs/data/` is git-ignored.
-- **Pinot / Yukti keys:** `astro-config.json` in Drive, shared only with the service account.
-  The Action loads it with `scripts/drive_sync.py secrets` and masks every value in logs.
+- **Pinot / Yukti / LLM keys:** `astro-config.json` in Drive, shared only with the service account.
+  Conversation Analyser needs a free Groq key as `LLM_API_KEY` (console.groq.com, no card).
+  Optional: `LLM_MODELS` (comma list, tried in order), or `LLM_BASE_URL` for any OpenAI-compatible
+  server such as Ollama.
+- **Hourly job (`Hourly Pulse + Conversation Analysis`):** records today's running totals for the Pulse
+  tab, labels each new Yukti chat once (topic, issues, mood, language, estimated gender/age) and back-fills
+  older days as the free allowance permits. Only counts and AI read-outs are saved to Drive; no
+  conversation text, names, phone numbers or ids.
 - **GitHub secrets:** only `GDRIVE_SA_KEY`, `DRIVE_CONFIG_FILE_ID`, `DRIVE_DATA_FILE_ID`.
 - **Public config:** `docs/config.js` holds the OAuth client ID and Drive file ID (not secrets).
 

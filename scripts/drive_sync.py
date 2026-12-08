@@ -87,6 +87,9 @@ def cmd_push(s: AuthorizedSession) -> None:
                 continue
             store["dates"][p.stem].update(snap)
         else:
+            old = store["dates"].get(p.stem) or {}
+            if old.get("analysis") and "analysis" not in snap:
+                snap["analysis"] = old["analysis"]  # keep the hourly job's conversation analysis
             store["dates"][p.stem] = snap
     dates = sorted(store["dates"])
     store["latest"] = dates[-1]
