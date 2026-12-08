@@ -28,10 +28,6 @@ concurrency:
 jobs:
   snapshot:
     runs-on: ubuntu-latest
-    env:
-      # Snapshots are written to the runner's temp folder, OUTSIDE the repo.
-      # This job has read-only repo permission and no commit/push step.
-      SNAPSHOT_DIR: ${{ runner.temp }}/snapshots
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -44,6 +40,10 @@ jobs:
 
       - name: Install dependencies
         run: pip install -r requirements.txt
+
+      - name: Use a temp folder outside the repo for snapshots
+        # This job has read-only repo permission and no commit/push step.
+        run: echo "SNAPSHOT_DIR=$RUNNER_TEMP/snapshots" >> "$GITHUB_ENV"
 
       - name: Load Pinot/Yukti keys from Google Drive
         env:
