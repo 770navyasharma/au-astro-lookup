@@ -23,7 +23,8 @@ from google.oauth2 import service_account
 from google.auth.transport.requests import AuthorizedSession
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA_DIR = ROOT / "docs" / "data"
+# Temp folder only. In CI this is outside the repo (runner temp), so it can never be committed.
+DATA_DIR = Path(os.environ["SNAPSHOT_DIR"]) if os.environ.get("SNAPSHOT_DIR") else ROOT / "docs" / "data"
 API = "https://www.googleapis.com"
 
 

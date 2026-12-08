@@ -27,7 +27,8 @@ from pinot_queries import build_queries  # noqa: E402
 from pull_yukti import fetch_yukti_day, YuktiError  # noqa: E402
 
 ROOT = HERE.parent
-DATA_DIR = ROOT / "docs" / "data"
+# Temp folder only. In CI this is outside the repo (runner temp), so it can never be committed.
+DATA_DIR = Path(os.environ["SNAPSHOT_DIR"]) if os.environ.get("SNAPSHOT_DIR") else ROOT / "docs" / "data"
 
 
 def ist_yesterday() -> str:
@@ -92,7 +93,7 @@ def snapshot(date: str) -> dict:
 
 
 def save_snapshot(snap: dict) -> Path:
-    DATA_DIR.mkdir(exist_ok=True)
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
     p = DATA_DIR / f"{snap['date']}.json"
     with open(p, "w", encoding="utf-8") as f:
         json.dump(snap, f, indent=2, ensure_ascii=False)
@@ -102,7 +103,7 @@ def save_snapshot(snap: dict) -> Path:
 
 def rebuild_index() -> None:
     """Scan data/ and regenerate index.json listing all available dates."""
-    DATA_DIR.mkdir(exist_ok=True)
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
     files = sorted([p.stem for p in DATA_DIR.glob("*.json") if p.stem != "index"])
     index = {
         "available_dates": files,
