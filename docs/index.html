@@ -98,18 +98,22 @@
   <!-- ============ TAB: OVERVIEW ============ -->
   <!-- ============ TAB: PULSE ============ -->
   <section class="tab-panel active" data-tab="pulse">
-    <div class="pl-bar">
-      <span class="pl-bar-label">Compare with</span>
-      <div class="seg" id="pl-compare"></div>
-      <span class="pl-bar-label">Metric</span>
-      <div class="seg" id="pl-metric"></div>
-      <span class="pl-bar-note" id="pl-compare-note"></span>
-    </div>
-
-    <h2 class="pl-heading" id="pl-heading">—</h2>
-    <p class="pl-subheading" id="pl-subheading"></p>
-    <div class="pl-scenarios" id="pl-scenarios"></div>
-    <p class="pl-status"><span class="an-dot" id="pl-dot"></span><span id="pl-status"></span></p>
+    <section class="ps-hero">
+      <div class="ps-hero-main">
+        <div class="ps-eyebrow"><span class="an-dot" id="pl-dot"></span><span id="ps-eyebrow"></span></div>
+        <span class="ps-tag" id="ps-tag"></span>
+        <h2 class="ps-headline" id="ps-headline">—</h2>
+        <p class="ps-usual" id="ps-usual-note"></p>
+        <p class="ps-label">What moved it</p>
+        <div class="ps-why" id="ps-why"></div>
+      </div>
+      <div class="ps-hero-side">
+        <div class="ps-cmp"><span class="ps-label">Usual means</span><div class="seg" id="pl-compare"></div></div>
+        <div class="ps-strip" id="ps-strip"></div>
+        <p class="ps-strip-cap" id="ps-strip-cap"></p>
+      </div>
+    </section>
+    <p class="pl-status"><span id="pl-status"></span></p>
 
     <section class="module" id="pl-today-mod">
       <div class="pl-mod-head"><h2>Today so far</h2><span class="pl-pill" id="pl-today-pill"></span></div>
@@ -119,26 +123,27 @@
     </section>
 
     <section class="module">
-      <div class="pl-mod-head"><h2>This month, running total</h2></div>
-      <p class="mod-sub" id="pl-month-sub"></p>
-      <div class="chart-wrap tall"><canvas id="chart-pl-month"></canvas></div>
+      <div class="pl-mod-head"><h2>Vital signs</h2></div>
+      <p class="mod-sub">The number is the chosen day, the line is the last 4 weeks, and the dashed line is usual. Green is good, red needs a look, grey has no right direction.</p>
+      <div class="ps-groups">
+        <div><h3 class="ps-gh">How much</h3><div class="ps-vitals" id="ps-vol"></div></div>
+        <div><h3 class="ps-gh">How it went</h3><div class="ps-vitals" id="ps-qual"></div></div>
+      </div>
     </section>
 
     <section class="module">
-      <div class="pl-mod-head"><h2 id="pl-day-title">The day against usual</h2></div>
-      <p class="mod-sub" id="pl-day-sub"></p>
-      <div class="pl-grid" id="pl-grid"></div>
+      <div class="pl-mod-head"><h2>Which way it's going</h2><div class="seg" id="ps-dir-metric"></div></div>
+      <p class="mod-sub" id="ps-dir-sub"></p>
+      <div class="ps-dir">
+        <div class="chart-wrap"><canvas id="chart-ps-weeks"></canvas></div>
+        <div class="ps-facts" id="ps-dir-facts"></div>
+      </div>
     </section>
 
     <section class="module">
-      <div class="pl-mod-head"><h2 id="pl-cmp-title">Compared with</h2></div>
-      <div class="table-wrap"><table class="pl-table" id="pl-cmp-table"></table></div>
-    </section>
-
-    <section class="module">
-      <div class="pl-mod-head"><h2>Where the change came from</h2><div class="seg" id="pl-dim"></div></div>
-      <div class="pl-callout" id="pl-callout"></div>
-      <div class="table-wrap"><table class="pl-table" id="pl-dim-table"></table></div>
+      <div class="pl-mod-head"><h2>What moved</h2><div class="seg" id="pl-dim"></div></div>
+      <p class="mod-sub" id="ps-moved-sub"></p>
+      <div class="ps-moved" id="ps-moved"></div>
     </section>
   </section>
 
