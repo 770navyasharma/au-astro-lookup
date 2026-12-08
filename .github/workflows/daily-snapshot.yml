@@ -47,17 +47,30 @@ jobs:
           DRIVE_CONFIG_FILE_ID: ${{ secrets.DRIVE_CONFIG_FILE_ID }}
         run: python scripts/drive_sync.py secrets
 
+      - name: Find missing days in Drive
+        id: plan
+        env:
+          GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}
+          DRIVE_DATA_FILE_ID: ${{ secrets.DRIVE_DATA_FILE_ID }}
+        run: python scripts/drive_sync.py plan
+
       - name: Run snapshot
+        id: run
         run: |
           if [ -n "${{ inputs.backfill_from }}" ] && [ -n "${{ inputs.backfill_to }}" ]; then
             python scripts/daily_snapshot.py --range "${{ inputs.backfill_from }}" "${{ inputs.backfill_to }}"
           elif [ -n "${{ inputs.date }}" ]; then
             python scripts/daily_snapshot.py --date "${{ inputs.date }}"
+          elif [ -n "${{ steps.plan.outputs.start }}" ]; then
+            # Auto catch-up: every day missing in Drive up to yesterday (IST)
+            python scripts/daily_snapshot.py --range "${{ steps.plan.outputs.start }}" "${{ steps.plan.outputs.end }}"
           else
-            python scripts/daily_snapshot.py
+            echo "Drive already has every day up to yesterday."
+            echo "skip=1" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Save snapshots to Google Drive
+        if: steps.run.outputs.skip != '1'
         env:
           GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}
           DRIVE_DATA_FILE_ID: ${{ secrets.DRIVE_DATA_FILE_ID }}
