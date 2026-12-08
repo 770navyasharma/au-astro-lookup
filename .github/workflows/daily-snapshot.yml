@@ -17,6 +17,10 @@ on:
         description: "Backfill range end YYYY-MM-DD (optional)"
         required: false
         default: ""
+      yukti_refresh_from:
+        description: "Re-pull only Yukti from this date YYYY-MM-DD to yesterday (optional; default last 30 days)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -70,11 +74,15 @@ jobs:
             python scripts/daily_snapshot.py --range "${{ steps.plan.outputs.start }}" "${{ steps.plan.outputs.end }}"
           else
             echo "Drive already has every day up to yesterday."
-            echo "skip=1" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Re-pull Yukti for recent days (repeat rate keeps changing)
+        run: |
+          FROM="${{ inputs.yukti_refresh_from }}"
+          [ -z "$FROM" ] && FROM="${{ steps.plan.outputs.refresh_from }}"
+          python scripts/daily_snapshot.py --yukti-refresh "$FROM" "${{ steps.plan.outputs.end }}"
+
       - name: Save snapshots to Google Drive
-        if: steps.run.outputs.skip != '1'
         env:
           GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}
           DRIVE_DATA_FILE_ID: ${{ secrets.DRIVE_DATA_FILE_ID }}

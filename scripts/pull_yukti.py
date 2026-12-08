@@ -26,6 +26,9 @@ BASE_URL = os.environ.get("YUKTI_BASE_URL", "https://yukti-ui.amarujala.com")
 PROPERTY_ID = os.environ.get("AU_PROPERTY_ID", "57398d264f1c1b0016ac7a02")
 PROPERTY_NAME = os.environ.get("YUKTI_PROPERTY_NAME", "Amar Ujala")
 COOKIE = os.environ.get("YUKTI_COOKIE", "")
+# Yukti's own dashboard sends hide_test=1, which drops internal test conversations.
+# Without it we counted ~16 extra conversations a week (1-7 Dec 2026: 5,275 vs 5,256).
+HIDE_TEST = os.environ.get("YUKTI_HIDE_TEST", "1") != "0"
 
 CONVERSATIONS_PATH = "/api/dashboard/conversations"
 PER_PAGE = 100  # bigger page = fewer requests
@@ -67,6 +70,8 @@ def _fetch(session: requests.Session, page: int, date: str, platform: str = None
         "date_from": date,
         "date_to": date,
     }
+    if HIDE_TEST:
+        params["hide_test"] = 1
     if platform:
         params["platform"] = platform
     r = session.get(BASE_URL + CONVERSATIONS_PATH, params=params, timeout=60)
@@ -115,8 +120,17 @@ def fetch_yukti_day(date: str) -> dict:
         "chat_count_with_duration": 0,
     })
 
+    seen_ids = set()
+
     def ingest(convs):
         for c in convs:
+            # Pages are ordered newest-first; a row can show up on two pages if the
+            # list shifts while we paginate. Count each conversation once.
+            cid = c.get("conv_id")
+            if cid:
+                if cid in seen_ids:
+                    continue
+                seen_ids.add(cid)
             # Safety: property filter (API should already do this but double-check)
             prop = (c.get("property_name") or "").strip()
             if prop and prop != PROPERTY_NAME:
@@ -259,6 +273,7 @@ def fetch_yukti_day(date: str) -> dict:
         "raw_count_web": totals["web_calls"] + totals["web_chats"],
         "pages_fetched": total_pages,
         "api_total_count": api_total_count,
+        "hide_test": HIDE_TEST,
     }
 
 

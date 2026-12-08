@@ -9,6 +9,12 @@ Usage:
     python scripts/daily_snapshot.py                    # yesterday IST
     python scripts/daily_snapshot.py --date 2026-11-17  # specific date
     python scripts/daily_snapshot.py --range 2026-11-01 2026-11-17   # backfill range
+    python scripts/daily_snapshot.py --yukti-refresh 2026-11-08 2026-12-07  # re-pull Yukti only
+
+Why --yukti-refresh: Yukti's repeat_consultations for a day keeps rising after the
+day ends (a user who comes back later turns their earlier chat into a "repeat").
+A snapshot taken the next morning therefore under-reports repeat rate, so the
+daily job re-pulls Yukti for the last 30 days. Pinot numbers are left as they are.
 """
 import os
 import sys
@@ -92,6 +98,18 @@ def snapshot(date: str) -> dict:
     }
 
 
+def yukti_only(date: str) -> dict:
+    """Partial snapshot: only the Yukti block. drive_sync push merges it into the
+    existing day instead of replacing the whole day."""
+    print(f"\n=== Yukti refresh for {date} ===")
+    yukti = run_yukti_for_date(date)
+    snap = {"date": date, "partial": True, "yukti_refreshed_at": dt.datetime.now(dt.timezone.utc).isoformat()}
+    if yukti["data"] is not None:
+        snap["yukti"] = yukti["data"]
+        snap["yukti_error"] = None
+    return snap
+
+
 def save_snapshot(snap: dict) -> Path:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     p = DATA_DIR / f"{snap['date']}.json"
@@ -128,9 +146,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", help="Specific date YYYY-MM-DD (default: yesterday IST)")
     ap.add_argument("--range", nargs=2, metavar=("START", "END"), help="Backfill range YYYY-MM-DD YYYY-MM-DD")
+    ap.add_argument("--yukti-refresh", nargs=2, metavar=("START", "END"),
+                    help="Re-pull only Yukti for a range (days that already have a full snapshot are kept)")
     args = ap.parse_args()
 
-    if args.range:
+    if args.yukti_refresh:
+        for d in daterange(*args.yukti_refresh):
+            if (DATA_DIR / f"{d}.json").exists():
+                continue  # a full snapshot from this run already has fresh Yukti data
+            save_snapshot(yukti_only(d))
+    elif args.range:
         for d in daterange(*args.range):
             save_snapshot(snapshot(d))
     else:

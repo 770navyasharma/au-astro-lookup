@@ -4,6 +4,7 @@ Google Drive bridge for the GitHub Action.
   python scripts/drive_sync.py secrets   # load Pinot/Yukti keys from Drive into the job env
   python scripts/drive_sync.py push      # merge docs/data/*.json into the Drive data file
   python scripts/drive_sync.py plan      # work out which days are missing in Drive (auto catch-up)
+                                         # and from which day to re-pull Yukti (last 30 days)
 
 Needs env:
   GDRIVE_SA_KEY          service-account JSON key (GitHub secret, the only key kept there)
@@ -79,7 +80,14 @@ def cmd_push(s: AuthorizedSession) -> None:
     if not new:
         sys.exit("No snapshot files to push")
     for p in new:
-        store["dates"][p.stem] = json.loads(p.read_text(encoding="utf-8"))
+        snap = json.loads(p.read_text(encoding="utf-8"))
+        if snap.pop("partial", False):
+            # Yukti-only refresh: update that part of an existing day, keep its Pinot data
+            if p.stem not in store["dates"]:
+                continue
+            store["dates"][p.stem].update(snap)
+        else:
+            store["dates"][p.stem] = snap
     dates = sorted(store["dates"])
     store["latest"] = dates[-1]
     upload(s, file_id, json.dumps(store, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
@@ -109,7 +117,10 @@ def cmd_plan(s: AuthorizedSession) -> None:
             break
         cur += dt.timedelta(days=1)
     out = os.environ.get("GITHUB_OUTPUT")
-    lines = [f"start={start or ''}", f"end={end.isoformat()}"]
+    # Yukti numbers for recent days keep changing (repeat rate), so re-pull the last 30.
+    refresh_days = int(os.environ.get("YUKTI_REFRESH_DAYS", "30"))
+    refresh_from = max(dt.date.fromisoformat(FIRST_DATE), end - dt.timedelta(days=refresh_days - 1))
+    lines = [f"start={start or ''}", f"end={end.isoformat()}", f"refresh_from={refresh_from.isoformat()}"]
     print("Missing from", start, "to", end) if start else print("Drive is up to date")
     if out:
         with open(out, "a", encoding="utf-8") as f:
