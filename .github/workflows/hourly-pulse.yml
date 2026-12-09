@@ -5,7 +5,7 @@ name: Hourly Pulse + Conversation Analysis
 # older days are back-filled as the free allowance permits.
 on:
   schedule:
-    - cron: "10 * * * *"
+    - cron: "10 */6 * * *"   # every 6 hours: 05:40, 11:40, 17:40, 23:40 IST
   workflow_dispatch:
 
 permissions:
@@ -35,7 +35,7 @@ jobs:
           DRIVE_CONFIG_FILE_ID: ${{ secrets.DRIVE_CONFIG_FILE_ID }}
         run: python scripts/drive_sync.py secrets
 
-      - name: Hourly totals + analyse conversations
+      - name: Today's running totals + analyse conversations
         env:
           GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}
           DRIVE_DATA_FILE_ID: ${{ secrets.DRIVE_DATA_FILE_ID }}
