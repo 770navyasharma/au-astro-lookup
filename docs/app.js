@@ -1638,12 +1638,82 @@ function renderMeta(from, to, snaps) {
 }
 
 // =============================================================================
+// HOW IT'S CALCULATED (private Drive file, read with the viewer's own token)
+// =============================================================================
+let methodLoaded = false, methodLoading = false;
+async function loadMethod() {
+  if (methodLoaded || methodLoading) return;
+  const box = document.getElementById("method-body");
+  const lock = document.getElementById("method-lock");
+  if (!CFG.METHOD_FILE_ID) { box.innerHTML = `<p class="muted">Not set up.</p>`; return; }
+  if (!tokenValid()) { box.innerHTML = `<p class="muted">Sign in again to open this section.</p>`; return; }
+  methodLoading = true;
+  try {
+    const r = await fetch(
+      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(CFG.METHOD_FILE_ID)}?alt=media&supportsAllDrives=true`,
+      { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
+    if (r.status === 403 || r.status === 404) {
+      lock.classList.add("denied");
+      box.innerHTML = `<p class="method-denied">Your Google account${userEmail ? ` (${escapeHtml(userEmail)})` : ""} does not have access to this section. Ask the dashboard owner to share <b>astro-how-the-numbers-are-made.md</b> with you in Google Drive.</p>`;
+      return;
+    }
+    if (!r.ok) throw new Error(`Drive returned ${r.status}`);
+    box.innerHTML = renderMarkdown(await r.text());
+    lock.classList.add("open");
+    methodLoaded = true;
+  } catch (e) {
+    box.innerHTML = `<p class="method-denied">Could not load this section (${escapeHtml(e.message)}). Try again.</p>`;
+  } finally { methodLoading = false; }
+}
+
+// Small Markdown renderer: headings, paragraphs, lists, tables, code blocks,
+// inline code, bold, italics. Everything is HTML-escaped first.
+function renderMarkdown(md) {
+  const inline = t => escapeHtml(t)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+    .replace(/(^|[^*\w])\*([^*\s][^*]*)\*(?!\w)/g, "$1<i>$2</i>");
+  const lines = md.replace(/\r/g, "").split("\n");
+  const out = []; let i = 0;
+  const isRow = l => /^\s*\|.*\|\s*$/.test(l);
+  const cells = l => l.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+  while (i < lines.length) {
+    const l = lines[i];
+    if (/^```/.test(l)) {
+      const buf = []; i++;
+      while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
+      i++; out.push(`<pre class="method-code"><code>${escapeHtml(buf.join("\n"))}</code></pre>`); continue;
+    }
+    const h = l.match(/^(#{1,4})\s+(.*)$/);
+    if (h) { const n = h[1].length; out.push(`<h${n+1} class="method-h${n}">${inline(h[2])}</h${n+1}>`); i++; continue; }
+    if (isRow(l) && i + 1 < lines.length && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i+1])) {
+      const head = cells(l); i += 2; const rows = [];
+      while (i < lines.length && isRow(lines[i])) rows.push(cells(lines[i++]));
+      out.push(`<div class="table-wrap"><table class="method-table"><thead><tr>${head.map(c=>`<th>${inline(c)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${inline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
+      continue;
+    }
+    if (/^\s*([-*]|\d+\.)\s+/.test(l)) {
+      const ordered = /^\s*\d+\./.test(l); const items = [];
+      while (i < lines.length && /^\s*([-*]|\d+\.)\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*([-*]|\d+\.)\s+/, ""));
+      out.push(`<${ordered?"ol":"ul"}>${items.map(t=>`<li>${inline(t)}</li>`).join("")}</${ordered?"ol":"ul"}>`); continue;
+    }
+    if (!l.trim()) { i++; continue; }
+    const para = [];
+    while (i < lines.length && lines[i].trim() && !/^(#{1,4}\s|```|\s*([-*]|\d+\.)\s)/.test(lines[i]) && !isRow(lines[i])) para.push(lines[i++]);
+    if (!para.length) { out.push(`<p>${inline(lines[i++])}</p>`); continue; }
+    out.push(`<p>${inline(para.join(" "))}</p>`);
+  }
+  return out.join("\n");
+}
+
+// =============================================================================
 // TAB SWITCH
 // =============================================================================
 function switchTab(tab) {
   const changed = state.tab !== tab;
   state.tab = tab;
   if (changed && tab === "analyser" && state.lastSnaps.length) setTimeout(() => runAnalyser(true), 0);
+  if (tab === "method") loadMethod();
   document.querySelectorAll(".dash-tab").forEach(b => b.classList.toggle("active", b.dataset.tab===tab));
   document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("hidden", p.dataset.tab!==tab));
 }
