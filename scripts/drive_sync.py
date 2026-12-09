@@ -3,6 +3,7 @@ Google Drive bridge for the GitHub Action.
 
   python scripts/drive_sync.py secrets   # load Pinot/Yukti keys from Drive into the job env
   python scripts/drive_sync.py push      # merge docs/data/*.json into the Drive data file
+  python scripts/drive_sync.py due       # is the 4-hourly analysis due? (reads pulse_updated_at)
   python scripts/drive_sync.py plan      # work out which days are missing in Drive (auto catch-up)
                                          # and from which day to re-pull Yukti (last 30 days)
 
@@ -130,9 +131,23 @@ def cmd_plan(s: AuthorizedSession) -> None:
             f.write("\n".join(lines) + "\n")
 
 
+def cmd_due(s: AuthorizedSession) -> None:
+    """GitHub often delays or drops scheduled runs, so the workflow wakes every 30 minutes
+    and only does real work once EVERY_HOURS have passed since the last successful run."""
+    every = float(os.environ.get("EVERY_HOURS", "4"))
+    store = json.loads(download(s, os.environ["DRIVE_DATA_FILE_ID"]) or b"{}")
+    last = store.get("pulse_updated_at")
+    age = (dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(last)).total_seconds() / 3600 if last else 99
+    due = age >= every - 0.25   # 15 min slack so a run that started a little early still counts
+    print(f"Last run {last} ({age:.1f} h ago); every {every:g} h -> {'due' if due else 'not due yet'}")
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+            f.write(f"due={'true' if due else 'false'}\n")
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
-    if cmd not in ("secrets", "push", "plan"):
+    if cmd not in ("secrets", "push", "plan", "due"):
         sys.exit(__doc__)
     s = session()
-    {"secrets": cmd_secrets, "push": cmd_push, "plan": cmd_plan}[cmd](s)
+    {"secrets": cmd_secrets, "push": cmd_push, "plan": cmd_plan, "due": cmd_due}[cmd](s)

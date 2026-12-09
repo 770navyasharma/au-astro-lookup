@@ -703,7 +703,7 @@ function renderDaily(dates, snaps) {
 }
 
 // =============================================================================
-// CONVERSATION ANALYSER (a free model labels each chat every 6 hours; page builds the view live)
+// CONVERSATION ANALYSER (a free model labels each chat every 4 hours; page builds the view live)
 // =============================================================================
 const TOPIC_COLOR = "#6B4EFF";
 const AGE_ORDER = ["under_25", "25_34", "35_44", "45_59", "60_plus"];
@@ -797,7 +797,7 @@ function fmtIST(iso) {
 function freshness() {
   const lv = state.store && state.store.live;
   const tabDot = document.getElementById("tab-dot");
-  const fresh = lv && lv.updated_at && (Date.now() - new Date(lv.updated_at).getTime()) < 7 * 3600e3;
+  const fresh = lv && lv.updated_at && (Date.now() - new Date(lv.updated_at).getTime()) < 5 * 3600e3;
   if (tabDot) tabDot.className = "tab-dot" + (fresh ? " live" : "");
   return { lv, fresh };
 }
@@ -1046,11 +1046,11 @@ async function runAnalyser(animate) {
     if (covEl) {
       covEl.hidden = doneInRange === inRange && !done.some(b => b.live);
       covEl.innerHTML = `<b>${coverage}.</b> ${done.length ? `Results below come only from: ${escapeHtml(doneTxt)}.` : ""}` +
-        (doneInRange < inRange ? ` The other days are still being read by the free AI model, newest first, a few each run (every 6 hours). Numbers will change as they fill in.` : "");
+        (doneInRange < inRange ? ` The other days are still being read by the free AI model, newest first, a few each run (every 4 hours). Numbers will change as they fill in.` : "");
     }
     if (!A.total) {
       reveal.forEach(el => el.classList.remove("pending"));
-      setStatus("stale", "No analysed conversations for this range yet", "Runs every 6 hours once LLM_API_KEY (free Groq key) is in astro-config.json");
+      setStatus("stale", "No analysed conversations for this range yet", "Runs every 4 hours once LLM_API_KEY (free Groq key) is in astro-config.json");
       document.getElementById("an-readout-body").innerHTML = `<div class="an-empty">Nothing to read out yet.</div>`;
       document.getElementById("an-readout-badge").textContent = "";
       document.getElementById("an-readout-sub").textContent = "";
@@ -1074,7 +1074,7 @@ async function runAnalyser(animate) {
       sub: `Summed from the analysed days (${doneTxt}) · ${ch.toUpperCase()}. A summary written by the AI appears when you pick one analysed day, or the latest 7 or 30 analysed days.` };
     await renderReadout(readout.d, readout, picked ? null : dayList.slice(-10), run);
     if (run !== state.anRun) return;
-    const analysedAt = lv && lv.updated_at ? `last analysed ${fmtIST(lv.updated_at)} · refreshes every 6 hours` : "";
+    const analysedAt = lv && lv.updated_at ? `last analysed ${fmtIST(lv.updated_at)} · refreshes every 4 hours` : "";
     if (fresh) setStatus("live", `${coverage} · ${fmt(A.total)} conversations`, analysedAt);
     else setStatus("stale", `${coverage} · ${fmt(A.total)} conversations`, analysedAt || "Live updates start after the first 6-hourly run");
   } catch (e) {
@@ -1293,7 +1293,7 @@ function renderPulse() {
 
   // ---------- status ----------
   const lv = state.store.live, lastFull = all[all.length - 1];
-  const fresh = lv && lv.updated_at && (Date.now() - new Date(lv.updated_at).getTime()) < 7 * 3600e3;
+  const fresh = lv && lv.updated_at && (Date.now() - new Date(lv.updated_at).getTime()) < 5 * 3600e3;
   document.getElementById("pl-dot").className = "an-dot " + (fresh ? "live" : "stale");
   const pd = document.getElementById("pulse-dot"); if (pd) pd.className = "tab-dot" + (fresh ? " live" : "");
   document.getElementById("pl-status").textContent = `Full days up to ${shortDate(lastFull)}` +
@@ -1456,7 +1456,7 @@ function renderPulseToday(lv, cmp) {
   document.getElementById("pl-today-pill").className = "pl-pill live";
   document.getElementById("pl-today-sub").textContent = `Yukti's day starts 05:30 IST. Up to ${istLabel(lastH)} IST, against ${cmp.phrase(today)} at the same time${cdays.length < cdaysAll.length ? ` (${cdays.length} of ${cdaysAll.length} have a reading near this time)` : ""}.`;
   const cells = [
-    { k: "Conversations so far", v: fmt(nowV), s: usualNow != null ? `${pill(nowV, usualNow)} usual by now ${fmt(Math.round(usualNow))}` : "Usual-by-now appears once the comparison days have a reading near this time (runs are every 6 hours)" },
+    { k: "Conversations so far", v: fmt(nowV), s: usualNow != null ? `${pill(nowV, usualNow)} usual by now ${fmt(Math.round(usualNow))}` : "Usual-by-now appears once the comparison days have a reading near this time (runs are every 4 hours)" },
     { k: "Day likely ends near", v: share ? fmt(Math.round(nowV / share)) : "—", s: share ? `if the rest of the day follows the usual pace (${Math.round(100 * share)}% is usually in by now)` : "Needs earlier days read at about the same time" },
   ];
   document.getElementById("pl-today-stats").innerHTML = cells.map(c => `<div class="pl-cell"><div class="k">${c.k}</div><div class="v">${c.v}</div><div class="s">${c.s}</div></div>`).join("");
