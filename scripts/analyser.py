@@ -147,6 +147,7 @@ class LLM:
         if key:
             self.s.headers["Authorization"] = f"Bearer {key}"
         self.exhausted = set()
+        self.no_reasoning_params = set()
         self.last_call = {}
         self.calls = 0
         self.used_model = None
@@ -157,8 +158,23 @@ class LLM:
             raise OutOfFreeQuota()
         return left[0]
 
+    def _payload(self, model: str, prompt: str, user: str, max_tokens: int) -> dict:
+        p = {"model": model, "temperature": 0, "max_tokens": max_tokens,
+             "response_format": {"type": "json_object"},
+             "messages": [{"role": "system", "content": prompt}, {"role": "user", "content": user}]}
+        # Thinking models spend output tokens on reasoning first, which cut the JSON short (400
+        # json_validate_failed on Groq). Labelling needs little thought, so keep it short and hidden.
+        if model not in self.no_reasoning_params:
+            m = model.lower()
+            if "gpt-oss" in m:
+                p.update(reasoning_effort="low", include_reasoning=False)
+            elif "qwen3" in m:
+                p.update(reasoning_effort="none", reasoning_format="hidden")
+        return p
+
     def json(self, system: str, user: str, schema: dict, max_tokens: int = 3000) -> dict:
         prompt = system + "\n\nReply with JSON only, matching this JSON schema:\n" + json.dumps(schema)
+        budget = max_tokens
         for _ in range(len(LLM_MODELS) * 3 + 2):
             model = self._model()
             gap = MIN_GAP_SEC - (time.time() - self.last_call.get(model, 0))
@@ -166,11 +182,8 @@ class LLM:
                 time.sleep(gap)
             self.last_call[model] = time.time()
             try:
-                r = self.s.post(f"{LLM_BASE_URL}/chat/completions", timeout=180, json={
-                    "model": model, "temperature": 0, "max_tokens": max_tokens,
-                    "response_format": {"type": "json_object"},
-                    "messages": [{"role": "system", "content": prompt}, {"role": "user", "content": user}],
-                })
+                r = self.s.post(f"{LLM_BASE_URL}/chat/completions", timeout=180,
+                                json=self._payload(model, prompt, user, budget))
             except requests.RequestException as e:
                 print(f"  {model}: {type(e).__name__}, retrying")
                 time.sleep(5)
@@ -183,10 +196,28 @@ class LLM:
                 else:
                     time.sleep(wait + 1)
                 continue
-            if r.status_code in (400, 404) and "model" in r.text.lower():
-                print(f"  {model}: not available ({r.status_code}), skipping")
-                self.exhausted.add(model)
-                continue
+            if r.status_code in (400, 404):
+                try:
+                    err = r.json().get("error") or {}
+                except (ValueError, AttributeError):
+                    err = {}
+                if not isinstance(err, dict):
+                    err = {"message": str(err)}
+                code, msg = str(err.get("code") or ""), str(err.get("message") or "")[:160]
+                if r.status_code == 404 or "model" in code or "decommission" in msg.lower() or "does not exist" in msg.lower():
+                    print(f"  {model}: not available ({r.status_code} {code}), skipping")
+                    self.exhausted.add(model)
+                    continue
+                if code == "json_validate_failed" or "max_tokens" in msg or "max completion" in msg.lower():
+                    # usually the answer was cut off: give it more room once, then try again
+                    budget = min(budget * 2, 8000)
+                    print(f"  {model}: {code or 'bad JSON'}, retrying with {budget} tokens")
+                    continue
+                if any(k in msg for k in ("reasoning_effort", "include_reasoning", "reasoning_format")):
+                    self.no_reasoning_params.add(model)
+                    print(f"  {model}: reasoning options not accepted, retrying without them")
+                    continue
+                print(f"  {model}: 400 {code}: {msg}")
             if r.status_code >= 500:
                 time.sleep(5)
                 continue
@@ -231,7 +262,7 @@ def _label_batch(client, recs: list) -> list:
         f"### {i + 1}\n" + (f"Summary: {r['summary']}\n" if r["summary"] else "") + r["text"]
         for i, r in enumerate(recs))
     try:
-        data = client.json(SYSTEM_PROMPT, body, SCHEMA, max_tokens=200 + 90 * len(recs))
+        data = client.json(SYSTEM_PROMPT, body, SCHEMA, max_tokens=1200 + 150 * len(recs))
     except OutOfFreeQuota:
         raise
     except Exception as e:
@@ -334,7 +365,9 @@ DIGEST_SYSTEM = (
     "what people talk about, how they talk (calls vs chats, length, language), what goes wrong, "
     "and who the users seem to be. Use numbers. Gender and age are estimates from what users said, "
     "with a large unknown share: say so when you use them. Never include names, phone numbers, "
-    "places, dates of birth or any detail that could identify a person. Plain English, no hype."
+    "places, dates of birth or any detail that could identify a person. Plain English, no hype. "
+    "Conversations where the user said nothing are counted separately: mention their share once, "
+    "under 'How they talk', and work out every other percentage over the real conversations only."
 )
 DIGEST_SCHEMA = {
     "type": "object",
@@ -360,9 +393,15 @@ def compact_stats(blocks: list, channel: str = "all") -> dict:
                                  "user_turns": 0, "negative": 0, "with_issue": 0})
     facet = defaultdict(lambda: defaultdict(int))
     issue_topic = defaultdict(lambda: defaultdict(int))
+    empty = {"calls": 0, "chats": 0}
     for b in blocks:
         for r in b.get("rows", []):
             if channel != "all" and r["platform"] != channel:
+                continue
+            if r["topic"] == "no_content":
+                # the user never said anything: count it, but keep it out of the
+                # topic, language, gender and age read-outs, where it only adds "unknown"
+                empty["calls" if r["type"] == "call" else "chats"] += r["count"]
                 continue
             t = topic[tm.get(r["topic"], r["topic"])]
             t["conversations"] += r["count"]
@@ -376,6 +415,8 @@ def compact_stats(blocks: list, channel: str = "all") -> dict:
         for f in b.get("facets", []):
             if channel != "all" and f["platform"] != channel:
                 continue
+            if f["topic"] == "no_content":
+                continue
             key = im.get(f["key"], f["key"]) if f["kind"] == "issue" else f["key"]
             facet[f"{f['kind']}|{f['type']}"][key] += f["count"]
             if f["kind"] == "issue":
@@ -387,7 +428,10 @@ def compact_stats(blocks: list, channel: str = "all") -> dict:
                          "avg_user_turns": round(v["user_turns"] / v["conversations"], 1) if v["conversations"] else None,
                          "negative_pct": round(100 * v["negative"] / v["conversations"], 1) if v["conversations"] else None,
                          "with_issue_pct": round(100 * v["with_issue"] / v["conversations"], 1) if v["conversations"] else None}
-    return {"channel": channel, "topics": out_topics,
+    return {"channel": channel,
+            "empty_conversations_user_said_nothing": empty,
+            "note": "topics and facets cover only conversations where the user actually asked something",
+            "topics": out_topics,
             "facets_by_kind_and_type": {k: dict(v) for k, v in facet.items()},
             "issues_by_topic": {k: dict(v) for k, v in issue_topic.items()}}
 
