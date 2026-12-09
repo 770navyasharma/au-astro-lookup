@@ -927,6 +927,9 @@ function anTrend(A, blocks) {
   destroyChart("topic-trend");
   const top = A.ranked.slice(0, 6).map(([k]) => k);
   const days = blocks.filter(b => b.a);
+  const mod = document.getElementById("mod-topic-trend");
+  if (mod) mod.hidden = days.length < 3;
+  if (days.length < 3) return;
   const datasets = top.map((k, i) => ({
     label: A.tl(k),
     data: days.map(b => {
@@ -973,6 +976,17 @@ async function runAnalyser(animate) {
     await step(`Fetching conversations · ${range} · ${state.channel.toUpperCase()}`);
     const blocks = analyserBlocks(dates, snaps);
     const A = aggregateAnalysis(blocks);
+    const done = blocks.filter(b => b.a), inRange = blocks.filter(b => !b.live).length;
+    const sd = d => { const x = parseYMD(d); return `${x.getDate()} ${MONTH[x.getMonth()].slice(0, 3)}`; };
+    const doneTxt = done.map(b => b.live ? `${sd(b.date)} (today, live)` : sd(b.date)).join(", ");
+    const doneInRange = done.filter(b => !b.live).length;
+    const coverage = `Analysed ${doneInRange} of ${inRange} day${inRange === 1 ? "" : "s"} in your range` + (done.some(b => b.live) ? " + today" : "");
+    const covEl = document.getElementById("an-coverage");
+    if (covEl) {
+      covEl.hidden = doneInRange === inRange && !done.some(b => b.live);
+      covEl.innerHTML = `<b>${coverage}.</b> ${done.length ? `Results below come only from: ${escapeHtml(doneTxt)}.` : ""}` +
+        (doneInRange < inRange ? ` The other days are still being read by the free AI model, newest first, a few each hour. Numbers will change as they fill in.` : "");
+    }
     if (!A.total) {
       reveal.forEach(el => el.classList.remove("pending"));
       setStatus("stale", "No analysed conversations for this range yet", "Runs hourly once LLM_API_KEY (free Groq key) is in astro-config.json");
@@ -996,12 +1010,12 @@ async function runAnalyser(animate) {
     const ch = state.channel;
     const dayList = blocks.filter(b => b.digest && b.digest[ch] && b.digest[ch].headline).map(b => [b.live ? `${b.date} live` : b.date, b.digest[ch].headline]);
     const readout = picked || { d: composeDigest(A), badge: "From the numbers", numbers: true,
-      sub: `${range} · ${ch.toUpperCase()} · AI-written read-outs exist for single days and the latest 7 / 30 days` };
+      sub: `Summed from the analysed days (${doneTxt}) · ${ch.toUpperCase()}. A summary written by the AI appears when you pick one analysed day, or the latest 7 or 30 analysed days.` };
     await renderReadout(readout.d, readout, picked ? null : dayList.slice(-10), run);
     if (run !== state.anRun) return;
     const analysedAt = lv && lv.updated_at ? `last analysed ${fmtIST(lv.updated_at)} · refreshes hourly` : "";
-    if (fresh) setStatus("live", `Live · ${fmt(A.total)} conversations analysed`, analysedAt);
-    else setStatus("stale", `Up to date to ${dates[dates.length - 1] || "—"} · ${fmt(A.total)} conversations`, analysedAt || "Live updates start after the first hourly run");
+    if (fresh) setStatus("live", `${coverage} · ${fmt(A.total)} conversations`, analysedAt);
+    else setStatus("stale", `${coverage} · ${fmt(A.total)} conversations`, analysedAt || "Live updates start after the first hourly run");
   } catch (e) {
     if (e !== "stale") { console.error(e); setStatus("stale", `Could not build the analysis: ${e.message || e}`); }
   }
@@ -1128,7 +1142,7 @@ function anFacet(s, ch, kind, key) {
   for (const f of a.facets || []) { if (ch !== "all" && f.platform !== ch) continue; if (f.kind === kind && f.key === key) k += f.count; }
   return n ? 100 * k / n : null;
 }
-state.plCompare = "wd4"; state.psDir = "conv"; state.plDim = "mix";
+state.plCompare = "wd4"; state.psDir = "conv"; state.plDim = "ep";
 
 const D = d => state.store.dates[d];
 const addDays = (d, n) => { const x = parseYMD(d); x.setDate(x.getDate() + n); return fmtYMD(x); };
@@ -1232,22 +1246,38 @@ function renderPulse() {
   renderMoved(day, cdays, cmp);
 }
 
-// Up to 3 biggest movers across app/web × call/chat, astrologers and topics
+// Where the change came from: for each source, the biggest mover in the same direction as the day.
+// Topics only count when the day and most comparison days have been read by the analyser.
+function topicsComparable(day, cdays) {
+  const ok = d => D(d) && D(d).analysis && Object.keys(dimRows(D(d), "topic")).length;
+  return ok(day) && cdays.filter(ok).length >= Math.max(2, Math.ceil(cdays.length / 2));
+}
 function renderWhy(day, cdays) {
   const el = document.getElementById("ps-why");
-  const cands = [];
-  for (const dim of ["mix", "astro", "topic"]) {
-    const t = dimRows(D(day), dim), b = avgDimRows(cdays, dim, t);
-    for (const k of new Set(Object.keys(t).concat(Object.keys(b)))) {
-      const a = t[k] || 0, c = b[k] || 0;
-      cands.push({ k: dim === "topic" ? `${k} questions` : k, d: a - c, a, c });
-    }
-  }
-  const total = usualOf(cdays, PS_VOLUME[0].get) || 0;
-  const top = cands.filter(c => Math.abs(c.d) >= Math.max(5, 0.02 * total)).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 3);
-  el.innerHTML = top.length ? top.map(c =>
-    `<span class="ps-chip ${c.d > 0 ? "up" : "down"}"><b>${c.d > 0 ? "▲" : "▼"} ${fmt(Math.abs(Math.round(c.d)))}</b> ${escapeHtml(c.k)}<small>${fmt(c.a)} vs ${fmt(Math.round(c.c))}</small></span>`).join("")
-    : `<span class="ps-chip flat">Nothing moved much. Every slice is close to usual.</span>`;
+  const conv = PS_VOLUME[0], v = conv.get(D(day), state.channel), u = usualOf(cdays, conv.get);
+  const dir = v != null && u ? Math.sign(v - u) : 0;
+  const srcs = [
+    { key: "ep", label: "Entry point", unit: "visits" },
+    { key: "mix", label: "App / web, call / chat", unit: "conversations" },
+    { key: "astro", label: "Astrologer", unit: "conversations" },
+    { key: "topic", label: "Topic", unit: "conversations" },
+  ];
+  const topicsOk = topicsComparable(day, cdays);
+  const lines = srcs.map(src => {
+    if (src.key === "topic" && !topicsOk)
+      return `<div class="ps-src"><span class="k">${src.label}</span><span class="na">Not compared yet: the usual days haven't been read by the analyser. Fills in over the next few days.</span></div>`;
+    const t = dimRows(D(day), src.key), b = avgDimRows(cdays, src.key, t);
+    const rows = Array.from(new Set(Object.keys(t).concat(Object.keys(b)))).map(k => ({ k, a: t[k] || 0, c: b[k] || 0 }))
+      .map(r => ({ ...r, d: r.a - r.c })).filter(r => r.a || r.c);
+    if (!rows.length) return "";
+    const pick = rows.filter(r => dir ? Math.sign(r.d) === dir : true).sort((x, y) => Math.abs(y.d) - Math.abs(x.d)).slice(0, 2);
+    const chip = r => { const up = r.d >= 0, pc = r.c ? ` (${up ? "+" : "−"}${Math.abs(100 * r.d / r.c).toFixed(0)}%)` : "";
+      return `<span class="ps-chip ${up ? "up" : "down"}"><b>${up ? "▲" : "▼"} ${fmt(Math.abs(Math.round(r.d)))}</b> ${escapeHtml(r.k)}<small>${fmt(r.a)} vs ${fmt(Math.round(r.c))} usual${pc}</small></span>`; };
+    const body = pick.filter(r => Math.abs(r.d) >= 1).map(chip).join("") || `<span class="na">No ${dir < 0 ? "drop" : "rise"} here. Every ${src.label.toLowerCase()} is at or ${dir < 0 ? "above" : "below"} usual.</span>`;
+    return `<div class="ps-src"><span class="k">${src.label}<small>${src.unit}</small></span><div class="cs">${body}</div></div>`;
+  }).join("");
+  document.getElementById("ps-why-label").textContent = dir < 0 ? "Where the drop came from" : dir > 0 ? "Where the rise came from" : "What moved";
+  el.innerHTML = lines;
 }
 
 // Last 21 days as bars, the focus day in red, usual as a dashed line
@@ -1431,13 +1461,18 @@ function avgDimRows(days, dim, today) {
   return out;
 }
 function renderMoved(day, cdays, cmp) {
-  const dims = [{ key: "mix", label: "App / web × call / chat" }, { key: "topic", label: "Topic" }, { key: "astro", label: "Astrologer" }, { key: "ep", label: "Entry point" }];
+  const dims = [{ key: "ep", label: "Entry point" }, { key: "mix", label: "App / web × call / chat" }, { key: "astro", label: "Astrologer" }, { key: "topic", label: "Topic" }];
   segButtons("pl-dim", dims, state.plDim, k => { state.plDim = k; renderMoved(day, cdays, cmp); });
   const dim = state.plDim;
+  if (dim === "topic" && !topicsComparable(day, cdays)) {
+    document.getElementById("ps-moved-sub").textContent = `${shortDate(day)} against ${cmp.phrase(day)}.`;
+    document.getElementById("ps-moved").innerHTML = `<p class="mod-sub">Topics can't be compared yet: the analyser hasn't read enough of the usual days (it fills older days in over the next few days). Entry point, astrologer and app / web work now.</p>`;
+    return;
+  }
   const t = dimRows(D(day), dim), b = avgDimRows(cdays, dim, t);
   const rows = Array.from(new Set(Object.keys(t).concat(Object.keys(b)))).map(k => ({ k, v: t[k] || 0, u: b[k] || 0 })).map(r => ({ ...r, d: r.v - r.u }))
     .filter(r => r.v || r.u).sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
-  const unit = dim === "ep" ? "entries" : "conversations";
+  const unit = dim === "ep" ? "visits to AI Astro (from Pinot)" : "conversations";
   document.getElementById("ps-moved-sub").textContent = `${shortDate(day)} against ${cmp.phrase(day)}, in ${unit}. Biggest change first.` +
     (dim === "topic" ? " Topics compare the mix: usual is each topic's normal share applied to the chats read that day, so a day the AI has only partly read is still fair." : "");
   const el = document.getElementById("ps-moved");
