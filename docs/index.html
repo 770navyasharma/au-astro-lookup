@@ -36,7 +36,7 @@
   <header class="main-header">
     <div class="header-left">
       <h1>AI Astro Lookup</h1>
-      <p class="sub">Pulse · funnel · entry points · conversation analyser · App + Web</p>
+      <p class="sub">Daily check · funnel · entry points · conversation insights · App + Web</p>
     </div>
     <div class="header-right">
       <button type="button" id="theme-toggle" class="theme-toggle" title="Toggle light/dark">
@@ -87,12 +87,12 @@
 
   <!-- ============ DASHBOARD TABS ============ -->
   <nav class="dash-tabs" role="tablist">
-    <button class="dash-tab active" data-tab="pulse">Pulse <span class="tab-dot" id="pulse-dot"></span></button>
+    <button class="dash-tab active" data-tab="pulse">Daily Check <span class="tab-dot" id="pulse-dot"></span></button>
     <button class="dash-tab" data-tab="overview">Overview</button>
     <button class="dash-tab" data-tab="ranking">Funnel Ranking</button>
     <button class="dash-tab" data-tab="trends">Day-wise Trends</button>
     <button class="dash-tab" data-tab="ep-deep">Entry Points</button>
-    <button class="dash-tab" data-tab="analyser">Conversation Analyser <span class="tab-dot" id="tab-dot"></span></button>
+    <button class="dash-tab" data-tab="analyser">Conversation Insights <span class="tab-dot" id="tab-dot"></span></button>
   </nav>
 
   <!-- ============ TAB: OVERVIEW ============ -->
@@ -104,7 +104,7 @@
         <span class="ps-tag" id="ps-tag"></span>
         <h2 class="ps-headline" id="ps-headline">—</h2>
         <p class="ps-usual" id="ps-usual-note"></p>
-        <p class="ps-label">What moved it</p>
+        <p class="ps-label" id="ps-why-label">What moved it</p>
         <div class="ps-why" id="ps-why"></div>
       </div>
       <div class="ps-hero-side">
@@ -232,6 +232,7 @@
 
   <!-- ============ TAB: CONVERSATION ANALYSER ============ -->
   <section class="tab-panel hidden" data-tab="analyser">
+    <p class="an-coverage" id="an-coverage" hidden></p>
     <section class="an-status" id="an-status">
       <span class="an-dot" id="an-dot"></span>
       <span class="an-status-text" id="an-status-text">Waiting for data…</span>
@@ -252,7 +253,7 @@
 
     <section class="module an-reveal" id="mod-an-topics">
       <h2>What Users Ask About</h2>
-      <p class="mod-sub">One topic per conversation, decided by Claude from what the user asked · <span class="range-tag" id="range-tag-topics"></span></p>
+      <p class="mod-sub">One topic per conversation, decided by a free AI model from what the user asked · <span class="range-tag" id="range-tag-topics"></span></p>
       <div class="chart-wrap"><canvas id="chart-topics"></canvas></div>
       <div class="table-wrap an-gap">
         <table id="an-topic-table">
@@ -289,7 +290,7 @@
 
     <section class="module an-reveal" id="mod-topic-trend">
       <h2>Topic Trend</h2>
-      <p class="mod-sub">Daily share of conversations for the top 6 topics.</p>
+      <p class="mod-sub">Daily share of conversations for the top 6 topics. Shows once 3 or more days are analysed.</p>
       <div class="chart-wrap tall"><canvas id="chart-topic-trend"></canvas></div>
     </section>
 
@@ -306,7 +307,7 @@
   </section>
 
   <footer class="main-footer">
-    <p>Daily snapshot at 02:00 IST · Pinot (funnel, installs) + Yukti (conversations, repeat) · free open models via Groq (conversation analysis, hourly) · <a href="#" id="raw-link">raw JSON</a> · <a href="queries.md">queries reference</a></p>
+    <p>Daily snapshot at 02:00 IST · Pinot (funnel, installs) + Yukti (conversations, repeat) · free open models via Groq (conversation analysis, every 6 hours) · <a href="#" id="raw-link">raw JSON</a> · <a href="queries.md">queries reference</a></p>
   </footer>
 </div>
 
