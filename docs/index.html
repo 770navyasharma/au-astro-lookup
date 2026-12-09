@@ -93,6 +93,7 @@
     <button class="dash-tab" data-tab="trends">Day-wise Trends</button>
     <button class="dash-tab" data-tab="ep-deep">Entry Points</button>
     <button class="dash-tab" data-tab="analyser">Conversation Insights <span class="tab-dot" id="tab-dot"></span></button>
+    <button class="dash-tab" data-tab="method">🔒 How it's calculated</button>
   </nav>
 
   <!-- ============ TAB: OVERVIEW ============ -->
@@ -306,8 +307,18 @@
     </section>
   </section>
 
+  <section class="tab-panel hidden" data-tab="method">
+    <section class="module method-mod">
+      <div class="method-lock" id="method-lock">
+        <span>🔒</span>
+        <p>Private section. It opens only for Google accounts the owner has shared the reference file with, so being able to see the dashboard is not enough.</p>
+      </div>
+      <div class="method-body" id="method-body"><p class="muted">Loading…</p></div>
+    </section>
+  </section>
+
   <footer class="main-footer">
-    <p>Daily snapshot at 02:00 IST · Pinot (funnel, installs) + Yukti (conversations, repeat) · free open models via Groq (conversation analysis, every 6 hours) · <a href="#" id="raw-link">raw JSON</a> · <a href="queries.md">queries reference</a></p>
+    <p>Daily snapshot at 02:00 IST · Pinot (funnel, installs) + Yukti (conversations, repeat) · free open models via Groq (conversation analysis, every 6 hours) · <a href="#" id="raw-link">raw JSON</a></p>
   </footer>
 </div>
 
