@@ -2,7 +2,13 @@ name: Daily Snapshot
 
 on:
   schedule:
+    # GitHub often runs scheduled jobs late or skips them (8 Dec 2026's 02:00 IST run never
+    # started). Backup slots catch a missed run; a slot that finds every day already in Drive
+    # does nothing. Times in IST: 02:00, 04:45, 07:45, 10:45.
     - cron: "30 20 * * *"
+    - cron: "15 23 * * *"
+    - cron: "15 2 * * *"
+    - cron: "15 5 * * *"
   workflow_dispatch:
     inputs:
       date:
@@ -77,12 +83,15 @@ jobs:
           fi
 
       - name: Re-pull Yukti for recent days (repeat rate keeps changing)
+        # once a day: when this run added a new day, or when started by hand
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.plan.outputs.start != '' }}
         run: |
           FROM="${{ inputs.yukti_refresh_from }}"
           [ -z "$FROM" ] && FROM="${{ steps.plan.outputs.refresh_from }}"
           python scripts/daily_snapshot.py --yukti-refresh "$FROM" "${{ steps.plan.outputs.end }}"
 
       - name: Save snapshots to Google Drive
+        if: ${{ github.event_name == 'workflow_dispatch' || steps.plan.outputs.start != '' }}
         env:
           GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}
           DRIVE_DATA_FILE_ID: ${{ secrets.DRIVE_DATA_FILE_ID }}
