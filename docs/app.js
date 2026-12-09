@@ -1257,26 +1257,21 @@ function renderWhy(day, cdays) {
   const conv = PS_VOLUME[0], v = conv.get(D(day), state.channel), u = usualOf(cdays, conv.get);
   const dir = v != null && u ? Math.sign(v - u) : 0;
   const srcs = [
-    { key: "ep", label: "Entry point", unit: "visits" },
+    { key: "ep", label: "Entry point", unit: "visits to AI Astro" },
     { key: "mix", label: "App / web, call / chat", unit: "conversations" },
-    { key: "astro", label: "Astrologer", unit: "conversations" },
-    { key: "topic", label: "Topic", unit: "conversations" },
   ];
-  const topicsOk = topicsComparable(day, cdays);
   const lines = srcs.map(src => {
-    if (src.key === "topic" && !topicsOk)
-      return `<div class="ps-src"><span class="k">${src.label}</span><span class="na">Not compared yet: the usual days haven't been read by the analyser. Fills in over the next few days.</span></div>`;
     const t = dimRows(D(day), src.key), b = avgDimRows(cdays, src.key, t);
     const rows = Array.from(new Set(Object.keys(t).concat(Object.keys(b)))).map(k => ({ k, a: t[k] || 0, c: b[k] || 0 }))
-      .map(r => ({ ...r, d: r.a - r.c })).filter(r => r.a || r.c);
+      .map(r => ({ ...r, d: r.a - r.c })).filter(r => r.a || r.c).sort((x, y) => x.d - y.d);   // biggest fall first
     if (!rows.length) return "";
-    const pick = rows.filter(r => dir ? Math.sign(r.d) === dir : true).sort((x, y) => Math.abs(y.d) - Math.abs(x.d)).slice(0, 2);
-    const chip = r => { const up = r.d >= 0, pc = r.c ? ` (${up ? "+" : "−"}${Math.abs(100 * r.d / r.c).toFixed(0)}%)` : "";
-      return `<span class="ps-chip ${up ? "up" : "down"}"><b>${up ? "▲" : "▼"} ${fmt(Math.abs(Math.round(r.d)))}</b> ${escapeHtml(r.k)}<small>${fmt(r.a)} vs ${fmt(Math.round(r.c))} usual${pc}</small></span>`; };
-    const body = pick.filter(r => Math.abs(r.d) >= 1).map(chip).join("") || `<span class="na">No ${dir < 0 ? "drop" : "rise"} here. Every ${src.label.toLowerCase()} is at or ${dir < 0 ? "above" : "below"} usual.</span>`;
-    return `<div class="ps-src"><span class="k">${src.label}<small>${src.unit}</small></span><div class="cs">${body}</div></div>`;
+    const line = r => { const up = r.d > 0, flat = Math.round(r.d) === 0, cls = flat ? "flat" : up ? "up" : "down";
+      const pc = r.c ? `${up ? "+" : r.d < 0 ? "−" : ""}${Math.abs(100 * r.d / r.c).toFixed(0)}%` : "new";
+      return `<div class="ps-ml"><span class="n">${escapeHtml(r.k)}</span><span class="vs">${fmt(r.a)} <i>vs ${fmt(Math.round(r.c))}</i></span>` +
+        `<span class="dd ${cls}"><b>${flat ? "±0" : (up ? "+" : "−") + fmt(Math.abs(Math.round(r.d)))}</b> ${pc}</span></div>`; };
+    return `<div class="ps-src"><span class="k">${src.label}<small>${src.unit}</small></span><div class="ml">${rows.map(line).join("")}</div></div>`;
   }).join("");
-  document.getElementById("ps-why-label").textContent = dir < 0 ? "Where the drop came from" : dir > 0 ? "Where the rise came from" : "What moved";
+  document.getElementById("ps-why-label").textContent = (dir < 0 ? "Where the drop came from" : dir > 0 ? "Where the rise came from" : "What moved") + " · biggest fall at the top";
   el.innerHTML = lines;
 }
 
@@ -1461,7 +1456,7 @@ function avgDimRows(days, dim, today) {
   return out;
 }
 function renderMoved(day, cdays, cmp) {
-  const dims = [{ key: "ep", label: "Entry point" }, { key: "mix", label: "App / web × call / chat" }, { key: "astro", label: "Astrologer" }, { key: "topic", label: "Topic" }];
+  const dims = [{ key: "ep", label: "Entry point" }, { key: "mix", label: "App / web × call / chat" }, { key: "astro", label: "Astrologer" }];
   segButtons("pl-dim", dims, state.plDim, k => { state.plDim = k; renderMoved(day, cdays, cmp); });
   const dim = state.plDim;
   if (dim === "topic" && !topicsComparable(day, cdays)) {
