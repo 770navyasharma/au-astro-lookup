@@ -118,6 +118,52 @@ function showApp(email) {
   const chip = document.getElementById("user-chip");
   if (chip) chip.textContent = email ? `Signed in as ${email}` : "";
 }
+// Staying signed in. Google gives a browser-only page an access token that lasts 1 hour and no
+// refresh token (that needs a server). So: the token is kept in this browser until it expires
+// (reloads and new tabs skip sign-in), and the account email is remembered for 30 days so that,
+// after the hour, one click on "Continue as ..." gets a new token without picking an account.
+// Sign out clears both and revokes the token.
+const SESSION_KEY = "astro_session_v1", HINT_KEY = "astro_hint_v1";
+const HINT_DAYS = 30;
+let tokenExp = 0, userEmail = null;
+function saveSession() {
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify({ t: accessToken, exp: tokenExp, email: userEmail })); } catch {}
+  if (userEmail) try { localStorage.setItem(HINT_KEY, JSON.stringify({ email: userEmail, until: Date.now() + HINT_DAYS * 864e5 })); } catch {}
+}
+function clearSession(all) {
+  try { localStorage.removeItem(SESSION_KEY); if (all) localStorage.removeItem(HINT_KEY); } catch {}
+}
+function savedHint() {
+  try { const h = JSON.parse(localStorage.getItem(HINT_KEY) || "null"); if (h && h.until > Date.now()) return h.email; } catch {}
+  return null;
+}
+function tokenValid() { return accessToken && Date.now() < tokenExp; }
+function updateGateButton() {
+  const btn = document.getElementById("gate-google"), hint = savedHint();
+  if (btn) btn.textContent = hint ? `Continue as ${hint}` : "Sign in with Google";
+  const sub = document.querySelector(".gate-sub");
+  if (sub) sub.textContent = hint ? "Your Google session ended after an hour. One click to continue." : "Sign in to continue";
+}
+async function startWithToken(fromSaved) {
+  try {
+    state.store = await loadStore();
+  } catch (e) {
+    accessToken = null; clearSession(false);
+    if (fromSaved) { updateGateButton(); showGate(""); } else showGate(e.message);
+    return;
+  }
+  showApp(userEmail);
+  scheduleExpiry();
+  if (state.booted) { state.index = await loadIndex(); await refresh(); return; }   // signed back in on the same page: keep the filters
+  state.booted = true;
+  await bootstrap();
+}
+let expiryTimer = null;
+function scheduleExpiry() {
+  clearTimeout(expiryTimer);
+  // When the hour is up, ask for one click instead of failing quietly on the next refresh.
+  expiryTimer = setTimeout(() => { accessToken = null; clearSession(false); updateGateButton(); showGate(""); }, Math.max(0, tokenExp - Date.now()));
+}
 function initGoogle() {
   if (!window.google || !google.accounts || !google.accounts.oauth2) return false;
   tokenClient = google.accounts.oauth2.initTokenClient({
@@ -126,36 +172,48 @@ function initGoogle() {
     callback: async (resp) => {
       if (resp.error || !resp.access_token) { showGate("Sign-in cancelled or failed."); return; }
       accessToken = resp.access_token;
-      let email = null;
+      tokenExp = Date.now() + (Number(resp.expires_in) || 3600) * 1000 - 120e3;   // 2 min early
+      userEmail = null;
       try {
         const r = await fetch("https://www.googleapis.com/oauth2/v3/userinfo",
           { headers: { Authorization: `Bearer ${accessToken}` } });
-        if (r.ok) email = (await r.json()).email;
+        if (r.ok) userEmail = (await r.json()).email;
       } catch {}
-      try {
-        state.store = await loadStore();
-      } catch (e) {
-        accessToken = null;
-        showGate(e.message);
-        return;
-      }
-      showApp(email);
-      await bootstrap();
+      saveSession();
+      await startWithToken(false);
     },
   });
   return true;
 }
+function resumeSession() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+    if (s && s.t && s.exp > Date.now() + 60e3) {
+      accessToken = s.t; tokenExp = s.exp; userEmail = s.email || null;
+      const sub = document.querySelector(".gate-sub"); if (sub) sub.textContent = "Signing you back in…";
+      startWithToken(true);
+      return true;
+    }
+  } catch {}
+  clearSession(false);
+  return false;
+}
 
 window.addEventListener("DOMContentLoaded", () => {
+  updateGateButton();
+  resumeSession();
   const btn = document.getElementById("gate-google");
   if (btn) btn.addEventListener("click", () => {
     if (!tokenClient && !initGoogle()) { showGate("Google sign-in is still loading, try again."); return; }
-    tokenClient.requestAccessToken({ prompt: "" });
+    const hint = savedHint();
+    tokenClient.requestAccessToken(hint ? { prompt: "", login_hint: hint } : { prompt: "" });
   });
   const logout = document.getElementById("logout-btn");
   if (logout) logout.addEventListener("click", () => {
     if (accessToken && window.google) google.accounts.oauth2.revoke(accessToken, () => {});
-    accessToken = null; state.store = null; state.cache.clear();
+    accessToken = null; tokenExp = 0; userEmail = null; clearTimeout(expiryTimer);
+    clearSession(true); state.store = null; state.cache.clear();
+    updateGateButton();
     showGate("Signed out.");
   });
   const themeBtn = document.getElementById("theme-toggle");
@@ -1023,7 +1081,7 @@ async function runAnalyser(animate) {
 
 // Re-read the Drive file every 5 minutes while the Analyser tab is open, so new results stream in.
 async function pollLive() {
-  if (state.tab !== "analyser" || document.hidden || !accessToken) return;
+  if (state.tab !== "analyser" || document.hidden || !tokenValid()) return;
   try {
     const before = state.store && state.store.live && state.store.live.updated_at;
     setStatus("working", "Checking for new conversations");
