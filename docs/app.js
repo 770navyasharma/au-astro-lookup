@@ -542,6 +542,9 @@ function renderDuration(agg) {
   document.getElementById("dur-web").innerHTML     = fmtDuration(agg.duration.web);
   document.getElementById("dur-app").innerHTML     = fmtDuration(agg.duration.app);
   document.getElementById("dur-overall").innerHTML = fmtDuration(agg.duration.overall);
+  const dt = agg.dur_totals, all = dt.web_count + dt.app_count;
+  const n = (id, c) => { const el = document.getElementById(id); if (el) el.textContent = `from ${fmt(c)} timed call${c === 1 ? "" : "s"}${all && id !== "dur-overall-n" ? ` · ${fmtPct(pctOf(c, all))} of all` : ""}`; };
+  n("dur-web-n", dt.web_count); n("dur-app-n", dt.app_count); n("dur-overall-n", all);
 }
 
 // =============================================================================
