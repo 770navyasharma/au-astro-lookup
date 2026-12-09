@@ -88,7 +88,7 @@ frontend reads that file with the signed-in user's Google token.
   Conversation Analyser needs a free Groq key as `LLM_API_KEY` (console.groq.com, no card).
   Optional: `LLM_MODELS` (comma list, tried in order), or `LLM_BASE_URL` for any OpenAI-compatible
   server such as Ollama.
-- **6-hourly job (`Hourly Pulse + Conversation Analysis`, runs every 6 hours):** records today's running totals for the Pulse
+- **4-hourly job (`Hourly Pulse + Conversation Analysis`, runs every 4 hours; GitHub wakes it every 30 minutes and it only does work once 4 hours have passed since the last run, so a skipped GitHub schedule slot no longer means a missed run):** records today's running totals for the Pulse
   tab, labels each new Yukti chat once (topic, issues, mood, language, estimated gender/age) and back-fills
   older days as the free allowance permits. Only counts and AI read-outs are saved to Drive; no
   conversation text, names, phone numbers or ids.
