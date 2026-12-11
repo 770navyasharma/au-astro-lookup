@@ -127,9 +127,8 @@ const Deck = (() => {
 
   // ---------------------------------------------------------------- slides
   function sCover(m) {
-    const COL = ["#FF5C7A", "#2DD4BF", "#A78BFA", "#FBBF24"];
     const orbit = m.astros.slice(0, 4).map((a, i) =>
-      `<div class="dk-planet p${i}" data-go="overview" style="--c:${COL[i]}"><span class="dk-pl-dot"></span><span class="dk-pl-l"><b>${esc(a.name)}</b><small>${a.share == null ? "—" : a.share.toFixed(0) + "%"} · ${fmt(a.n)}</small></span></div>`).join("");
+      `<div class="dk-planet p${i}" data-go="overview"><span class="dk-pl-dot"></span><span class="dk-pl-l"><b>${esc(a.name)}</b><small>${a.share == null ? "—" : a.share.toFixed(0) + "%"} · ${fmt(a.n)}</small></span></div>`).join("");
     const Z = ["♈", "♉", "♊", "♋", "♌", "♍", "♎", "♏", "♐", "♑", "♒", "♓"];
     const zod = Z.map((g, i) => { const a = (i * 30 - 90) * Math.PI / 180; return `<text x="${(50 + 45.5 * Math.cos(a)).toFixed(2)}" y="${(50 + 45.5 * Math.sin(a)).toFixed(2)}">${g}\uFE0E</text>`; }).join("")
       + Z.map((_, i) => { const a = (i * 30 - 75) * Math.PI / 180; return `<line x1="${(50 + 41 * Math.cos(a)).toFixed(2)}" y1="${(50 + 41 * Math.sin(a)).toFixed(2)}" x2="${(50 + 49.5 * Math.cos(a)).toFixed(2)}" y2="${(50 + 49.5 * Math.sin(a)).toFixed(2)}"/>`; }).join("");
@@ -380,7 +379,6 @@ const Deck = (() => {
       if (on) { s.dataset.dir = dir; s.scrollTop = 0; countUp(s); }
     });
     document.querySelectorAll(".dk-dot").forEach(d => d.classList.toggle("on", Number(d.dataset.i) === i));
-    $("deck").classList.toggle("night", SLIDES[i].key === "cover" || SLIDES[i].key === "map");
     $("deck-prev").disabled = i === 0;
     const last = i === n - 1;
     $("deck-next").innerHTML = last ? `Dashboard <span class="dk-arrow">→</span>` : `<em>Next</em> ${esc(SLIDES[i + 1].label)} <span class="dk-arrow">→</span>`;
