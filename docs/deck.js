@@ -122,6 +122,14 @@ const Deck = (() => {
     const keep = state.channel; state.channel = "all";
     try { m.A = aggregateAnalysis(wk.map(d => ({ date: d, a: D(d).analysis || null }))); }
     finally { state.channel = keep; }
+    // weekday rhythm (last 28 days) and per-entry-point daily entries (last 14 days)
+    const w28 = all.slice(-28);
+    m.weekday = [1, 2, 3, 4, 5, 6, 0].map(k => ({ k: WEEKDAY[k], v: mean(w28.filter(d => parseYMD(d).getDay() === k).map(conv).filter(v => v != null)) }));
+    const d14 = all.slice(-14);
+    for (const r of m.eps) r.daily = d14.map(d => {
+      const p = D(d).pinot || {}, L = p[`ep_${r.ep}_li`] || {}, N = p[`ep_${r.ep}_nli`] || {}, k = `s1_${ENTRY_KEYS[r.ep]}`;
+      return (Number(L[k]) || 0) + (Number(N[k]) || 0);
+    });
     return m;
   }
 
@@ -162,91 +170,117 @@ const Deck = (() => {
       ${rv(10, `<div class="dk-foot"><span class="dk-range">Last 7 days · ${m.range}</span>${go("overview")}</div>`)}`;
   }
 
+  // ---------------------------------------------------------------- shared pieces
+  const head = (n, icn, eb, h, side = "") => `<div class="dk-head">
+      ${rv(0, `<div class="dk-head-l"><p class="dk-eyebrow"><span class="dk-n">${n}</span>${ic(icn, "ic-eyebrow")} ${eb}</p><h2 class="dk-h">${h}</h2></div>`)}
+      ${side ? `<div class="dk-badges">${side}</div>` : ""}
+    </div>`;
+  const badge = (i, v, k, cls = "") => rv(i, `<div class="dk-badge ${cls}"><b>${v}</b><span>${k}</span></div>`);
+  const spark = (vals, cls = "") => {
+    const v = vals.map(x => x == null ? null : Number(x)), ok = v.filter(x => x != null);
+    if (ok.length < 2) return "";
+    const lo = Math.min(...ok), hi = Math.max(...ok), rg = hi - lo || 1, n = v.length;
+    const pts = v.map((x, i) => x == null ? null : [100 * i / (n - 1), 28 - 24 * (x - lo) / rg]).filter(Boolean);
+    const d = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+    const last = pts[pts.length - 1];
+    return `<svg class="dk-spark ${cls}" viewBox="0 0 100 30" preserveAspectRatio="none"><path class="a" d="${d} L100,30 L0,30 Z"/><path class="l" d="${d}"/></svg><i class="dk-spark-dot" style="left:${last[0]}%;top:${(100 * last[1] / 30).toFixed(1)}%"></i>`;
+  };
+  const donut = (parts, center, sub) => {
+    let acc = 0;
+    const segs = parts.map((p, i) => { const s = `<circle class="seg s${i}" cx="21" cy="21" r="15.9" style="--p:${p.v.toFixed(2)};--o:${(25 - acc).toFixed(2)};--d:${i * 0.35}s;stroke:${p.c}"/>`; acc += p.v; return s; }).join("");
+    return `<div class="dk-donut"><svg viewBox="0 0 42 42"><circle class="bg" cx="21" cy="21" r="15.9"/>${segs}</svg><div class="c"><b>${center}</b><small>${sub}</small></div></div>`;
+  };
+  const sp = (k, a) => a.map(d => k(D(d)));
+
   function sPulse(m) {
     const x = m.day, [v, u] = x.conv, p = v != null && u ? 100 * (v - u) / u : null;
     const word = p == null ? "" : Math.abs(p) < 0.5 ? "right on" : `${Math.abs(p).toFixed(0)}% ${p > 0 ? "above" : "below"}`;
     const cls = p == null || Math.abs(p) < 8 ? "" : p > 0 ? "pos" : "neg";
     const max = Math.max(1, ...m.strip.map(s => s.v || 0), u || 0);
     const bars = m.strip.map((s, i) =>
-      `<div class="dk-col ${s.on ? "on" : s.same ? "same" : ""}" style="--h:${(100 * (s.v || 0) / max).toFixed(1)}%;--j:${i}" data-tip="${longDate(s.d)} · ${fmt(s.v)}"><i></i><small>${parseYMD(s.d).getDate()}</small></div>`).join("");
-    const vital = (i, icn, k, pair, o = {}) => rv(i, `<div class="dk-vital" data-go="pulse">${ic(icn, "ic-kpi")}<span class="k">${k}</span><span class="v">${o.fmt ? o.fmt(pair[0]) : num(pair[0], o)}</span>${chg(pair[0], pair[1], o)}</div>`);
-    const wd = WEEKDAY[parseYMD(x.d).getDay()];
+      `<div class="dk-col ${s.on ? "on" : s.same ? "same" : ""}" style="--h:${(100 * (s.v || 0) / max).toFixed(1)}%;--j:${i}" data-tip="${longDate(s.d)} · ${fmt(s.v)}"><i><em>${fmt(s.v)}</em></i><small>${parseYMD(s.d).getDate()}</small></div>`).join("");
+    const days = m.strip.map(s => s.d), wd = WEEKDAY[parseYMD(x.d).getDay()];
+    const V = k => PS_VOLUME.find(q => q.key === k), Q = k => PS_QUALITY.find(q => q.key === k);
+    const vit = [
+      ["users", "People", x.users, {}, V("users")], ["phone", "Calls", x.calls, {}, V("calls")], ["chat", "Chats", x.chats, {}, V("chats")],
+      ["repeat", "Came back", x.repeat, { dec: 1, suf: "%", pts: true }, Q("repeat")],
+      ["clock", "Avg call", x.avgcall, { fmt: s => s ? `${Math.floor(s / 60)}<small>m</small> ${Math.round(s % 60)}<small>s</small>` : "—" }, Q("avgcall")],
+      ["download", "On the app", [Q("appshare").get(D(x.d), "all"), mean(x.cdays.map(d => Q("appshare").get(D(d), "all")).filter(q => q != null))], { dec: 0, suf: "%", pts: true }, Q("appshare")],
+    ];
+    const vitals = vit.map(([icn, k, pair, o, met], i) => rv(4 + i, `<div class="dk-vital" data-go="pulse">${ic(icn, "ic-kpi")}<span class="k">${k}</span>
+        <span class="v">${o.fmt ? o.fmt(pair[0]) : num(pair[0], o)}</span>${chg(pair[0], pair[1], o)}
+        <div class="dk-vs">${spark(days.map(d => met.get(D(d), "all")))}</div></div>`)).join("");
     return `
-      ${rv(0, `<p class="dk-eyebrow"><span class="dk-n">02</span>${ic("sun","ic-eyebrow")} Daily Check · ${longDate(x.d)}</p>`)}
-      ${rv(1, `<h2 class="dk-h">${num(v)} conversations,<br><span class="${cls}">${word}</span> a usual ${wd}.</h2>`)}
-      <div class="dk-split">
-        ${rv(2, `<div class="dk-strip" data-go="pulse">${u ? `<div class="dk-usual" style="--u:${(100 * u / max).toFixed(1)}"><span>usual ${fmt(Math.round(u))}</span></div>` : ""}${bars}</div><p class="dk-cap">Last 14 days · <b class="sw on"></b> the day · <b class="sw same"></b> same weekday</p>`)}
-        <div class="dk-vitals">
-          ${vital(3, "users", "People", x.users)}
-          ${vital(4, "phone", "Calls", x.calls)}
-          ${vital(5, "chat", "Chats", x.chats)}
-          ${vital(6, "repeat", "Came back", x.repeat, { dec: 1, suf: "%", pts: true })}
-        </div>
+      ${head("02", "sun", `Daily Check · ${longDate(x.d)}`, `${num(v)} conversations,<br><span class="${cls}">${word}</span> a usual ${wd}.`,
+        badge(1, p == null ? "—" : `${p >= 0 ? "+" : "−"}${num(Math.abs(p), { dec: 0, suf: "%" })}`, `vs a usual ${wd}`, p == null ? "" : p >= 0 ? "up" : "down")
+        + badge(2, num(u == null ? null : Math.round(u)), "usual for this weekday")
+        + badge(3, num(Math.max(...m.strip.map(s => s.v || 0))), "best of last 14 days"))}
+      <div class="dk-body dk-b-pulse">
+        ${rv(2, `<div class="dk-panel"><div class="dk-strip" data-go="pulse">${u ? `<div class="dk-usual" style="--u:${(100 * u / max).toFixed(1)}"><span>usual ${fmt(Math.round(u))}</span></div>` : ""}${bars}</div><p class="dk-cap">Last 14 days · <b class="sw on"></b> the day · <b class="sw same"></b> same weekday · hover a bar</p></div>`)}
+        <div class="dk-vitals">${vitals}</div>
       </div>
-      ${rv(7, `<div class="dk-foot"><span class="dk-range">Compared with ${x.cdays.length ? x.cdays.map(shortDate).join(", ") : "no earlier days yet"}</span>${go("pulse")}</div>`)}`;
+      ${rv(10, `<div class="dk-foot"><span class="dk-range">Compared with ${x.cdays.length ? x.cdays.map(shortDate).join(", ") : "no earlier days yet"}</span>${go("pulse")}</div>`)}`;
   }
 
   function sFunnel(m) {
     const f = m.funnel, top = f[0].v || 1;
     const rows = f.map((s, i) => {
-      const w = 22 + 78 * Math.sqrt((s.v || 0) / top);
+      const w = 26 + 74 * Math.sqrt((s.v || 0) / top);
       const step = i ? pct(s.v, f[i - 1].v) : null;
-      return `<div class="dk-fn-row rv" style="--i:${i + 2}">
+      return `<div class="dk-fn-row rv" style="--i:${i + 4}">
         <div class="dk-fn-bar" style="--w:${w.toFixed(1)}%;--k:${i}" data-go="ranking"><b>${num(s.v)}</b></div>
         <div class="dk-fn-l"><b>${s.k}</b><small>${s.hint}</small>${i ? `<em class="dk-fn-drop">−${fmt(Math.max(0, f[i - 1].v - s.v))} dropped here</em>` : ""}</div>
         <div class="dk-fn-s">${step == null ? "" : `${step.toFixed(step < 10 ? 1 : 0)}%<small>of the step before</small>`}</div>
       </div>`;
     }).join("");
     const last = f[f.length - 1].v, oneIn = last ? Math.round(f[0].v / last) : null;
-    const b = m.bestEp;
+    const b = m.bestEp, byE = (a, c) => (c.e2e || 0) - (a.e2e || 0), lb = [...m.eps.filter(r => r.entry >= 20).sort(byE), ...m.eps.filter(r => r.entry > 0 && r.entry < 20).sort(byE)];
+    const lmax = Math.max(1, ...lb.map(r => r.e2e || 0));
+    const board = lb.map((r, i) => `<div class="dk-lb-row${i === 0 ? " best" : ""}${r.entry < 20 ? " few" : ""}" data-go="ranking" style="--j:${i}">${ic(EP_ICON[r.ep] || "door", "ic-ep")}<span class="n">${esc(r.title)}<small>${fmt(r.entry)} in · ${fmt(r.done)} done</small></span><div class="tr"><i style="--w:${(100 * (r.e2e || 0) / lmax).toFixed(1)}%"></i></div><b>${r.e2e == null ? "—" : r.e2e.toFixed(1) + "%"}</b></div>`).join("");
     return `
-      ${rv(0, `<p class="dk-eyebrow"><span class="dk-n">03</span>${ic("funnel","ic-eyebrow")} Funnel Ranking · ${m.range}</p>`)}
-      ${rv(1, `<h2 class="dk-h">${oneIn ? `1 in <span class="pos">${num(oneIn)}</span> people who tap in finish a full session.` : "From first tap to a finished session."}</h2>`)}
-      <div class="dk-split wide">
+      ${head("03", "funnel", `Funnel Ranking · ${m.range}`, oneIn ? `1 in <span class="pos">${num(oneIn)}</span> people who tap in finish a full session.` : "From first tap to a finished session.",
+        badge(1, num(pct(f[2].v, f[0].v), { dec: 0, suf: "%" }), "of entries connect")
+        + badge(2, num(pct(f[3].v, f[2].v), { dec: 0, suf: "%" }), "of connects complete")
+        + badge(3, num(pct(f[3].v, f[0].v), { dec: 1, suf: "%" }), "end to end", "up"))}
+      <div class="dk-body dk-b-funnel">
         <div class="dk-funnel"><div class="dk-flow" aria-hidden="true">${"<i></i>".repeat(9)}</div>${rows}</div>
-        ${rv(6, `<div class="dk-callout" data-go="ranking">
-          <span class="k">Converts best</span>
-          <span class="v">${b ? esc(b.title) : "—"}</span>
-          <span class="big">${b ? num(b.e2e, { dec: 1, suf: "%" }) : ""}</span>
-          <small>${b ? `of entries end in a completed call or chat · ${b.channel}` : "Not enough entries yet"}</small>
-        </div>`)}
+        <div class="dk-col-r">
+          ${rv(9, `<div class="dk-panel dk-lb"><p class="dk-ph">Which entry point converts best <span class="dk-legend">entries → completed · under 20 entries listed last</span></p>${b ? `<div class="dk-lb-top"><span>${ic(EP_ICON[b.ep] || "door", "ic-kpi")}</span><div><b>${esc(b.title)}</b><small>${b.channel} · ${fmt(b.entry)} entries</small></div><em>${num(b.e2e, { dec: 1, suf: "%" })}</em></div>` : ""}${board}</div>`)}
+        </div>
       </div>
-      ${rv(7, `<div class="dk-foot"><span class="dk-range">All 6 entry points · App + Web · Banner (Story+Listing) over-counts entries</span>${go("ranking")}</div>`)}`;
+      ${rv(10, `<div class="dk-foot"><span class="dk-range">All 6 entry points · App + Web · Banner (Story+Listing) over-counts entries</span>${go("ranking")}</div>`)}`;
   }
 
   function sTrends(m) {
     const T = m.trend, n = T.length;
-    if (n < 2) return `<h2 class="dk-h">Not enough days yet.</h2>`;
+    if (n < 2) return head("04", "trend", "Day-wise Trends", "Not enough days yet.");
     const max = Math.max(...T.map(p => p.v)) * 1.08, X = i => 100 * i / (n - 1), Y = v => 100 - 100 * v / max;
     const line = T.map((p, i) => `${i ? "L" : "M"}${X(i).toFixed(2)},${Y(p.v).toFixed(2)}`).join(" ");
     const ma = T.map((p, i) => p.ma == null ? null : [X(i), Y(p.ma)]).filter(Boolean).map((q, i) => `${i ? "L" : "M"}${q[0].toFixed(2)},${q[1].toFixed(2)}`).join(" ");
-    const pi = T.indexOf(m.peak), li = n - 1;
+    const pi = T.indexOf(m.peak), li = n - 1, mid = Math.floor((n - 1) / 2);
     const ch = m.avgPrev ? 100 * (m.avg7 - m.avgPrev) / m.avgPrev : null;
-    const mid = Math.floor((n - 1) / 2);
+    const wmax = Math.max(1, ...m.weekday.map(w => w.v || 0)), best = m.weekday.reduce((a, w) => (!a || (w.v || 0) > (a.v || 0) ? w : a), null);
+    const wbars = m.weekday.map((w, i) => `<div class="dk-wd ${w === best ? "on" : ""}" style="--h:${(100 * (w.v || 0) / wmax).toFixed(1)}%;--j:${i}" data-tip="${w.k} · ${fmt(Math.round(w.v || 0))} avg"><i></i><small>${w.k.slice(0, 2)}</small></div>`).join("");
+    const grid = [0.25, 0.5, 0.75].map(g => `<span class="dk-grid" style="top:${(100 * g).toFixed(0)}%"><em>${fmt(Math.round(max * (1 - g)))}</em></span>`).join("");
     return `
-      ${rv(0, `<p class="dk-eyebrow"><span class="dk-n">04</span>${ic("trend","ic-eyebrow")} Day-wise Trends · last ${n} days</p>`)}
-      ${rv(1, `<h2 class="dk-h">${num(m.avg7)} a day this week${ch == null ? "." : `, <span class="${ch >= 0 ? "pos" : "neg"}">${ch >= 0 ? "up" : "down"} ${Math.abs(ch).toFixed(0)}%</span> on the week before.`}</h2>`)}
-      <div class="dk-split wide">
-        ${rv(2, `<div class="dk-chart" data-go="trends">
+      ${head("04", "trend", `Day-wise Trends · last ${n} days`, `${num(m.avg7)} a day this week${ch == null ? "." : `, <span class="${ch >= 0 ? "pos" : "neg"}">${ch >= 0 ? "up" : "down"} ${Math.abs(ch).toFixed(0)}%</span> on the week before.`}`,
+        badge(1, num(m.avg7), "a day, this week") + badge(2, num(m.avgPrev), "a day, week before") + badge(3, num(m.peak.v), `best day · ${shortDate(m.peak.d)}`, "up"))}
+      <div class="dk-body dk-b-trends">
+        ${rv(4, `<div class="dk-panel dk-chart" data-go="trends">
           <div class="dk-plot" data-pts='${esc(JSON.stringify(T.map(p => [shortDate(p.d), p.v, p.ma == null ? null : Math.round(p.ma)])))}' data-max="${max}">
+            ${grid}
             <div class="dk-hover" hidden><i></i><span></span></div>
             <svg viewBox="0 0 100 100" preserveAspectRatio="none">
               <defs><linearGradient id="dkg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--au-red)" stop-opacity=".28"/><stop offset="1" stop-color="var(--au-red)" stop-opacity="0"/></linearGradient></defs>
-              <path class="area" d="${line} L100,100 L0,100 Z"/>
-              <path class="ln" d="${line}"/>
-              ${ma ? `<path class="ma" d="${ma}"/>` : ""}
+              <path class="area" d="${line} L100,100 L0,100 Z"/><path class="ln" d="${line}"/>${ma ? `<path class="ma" d="${ma}"/>` : ""}
             </svg>
             <span class="dk-pt peak" style="left:${X(pi)}%;top:${Y(T[pi].v)}%"><em>Peak ${fmt(T[pi].v)} · ${shortDate(T[pi].d)}</em></span>
             ${pi !== li ? `<span class="dk-pt last${Math.abs(pi - li) < 5 ? " below" : ""}" style="left:${X(li)}%;top:${Y(T[li].v)}%"><em>${fmt(T[li].v)}</em></span>` : ""}
           </div>
           <div class="dk-axis"><span>${shortDate(T[0].d)}</span><span>${shortDate(T[mid].d)}</span><span>${shortDate(T[li].d)}</span></div>
-          <p class="dk-cap"><b class="sw ln"></b> conversations a day · <b class="sw ma"></b> 7-day average</p>
+          <p class="dk-cap"><b class="sw ln"></b> conversations a day · <b class="sw ma"></b> 7-day average · hover to read any day</p>
         </div>`)}
-        <div class="dk-facts">
-          ${rv(3, `<div class="dk-fact"><span class="k">This week</span><span class="v">${num(m.avg7)}</span><small>a day on average</small></div>`)}
-          ${rv(4, `<div class="dk-fact"><span class="k">Week before</span><span class="v">${num(m.avgPrev)}</span><small>a day on average</small></div>`)}
-          ${rv(5, `<div class="dk-fact"><span class="k">Best day</span><span class="v">${num(m.peak.v)}</span><small>${longDate(m.peak.d)}</small></div>`)}
-        </div>
+        ${rv(5, `<div class="dk-panel dk-week" data-go="trends"><p class="dk-ph">Weekly rhythm</p><p class="dk-week-h">${best ? `<b>${best.k}s</b> are busiest` : ""}</p><div class="dk-wds">${wbars}</div><p class="dk-cap">Average conversations per weekday, last 4 weeks</p></div>`)}
       </div>
       ${rv(6, `<div class="dk-foot"><span class="dk-range">Conversations from Yukti, App + Web</span>${go("trends")}</div>`)}`;
   }
@@ -254,48 +288,49 @@ const Deck = (() => {
   function sEps(m) {
     const max = Math.max(1, ...m.eps.map(r => r.entry));
     const cards = m.eps.map((r, i) => `
-      <div class="dk-ep rv" style="--i:${i + 2}" data-go="ep-deep">
+      <div class="dk-ep rv" style="--i:${i + 3}" data-go="ep-deep">
         <div class="dk-ep-h">${ic(EP_ICON[r.ep] || "door", "ic-ep")}<b>${esc(r.title)}</b><span class="ch-dot ${r.channel}">${r.channel}</span></div>
-        <span class="dk-ep-v">${num(r.entry)}</span><small>entries${r.warn ? " · over-counts" : ""}</small>
+        <div class="dk-ep-mid"><div><span class="dk-ep-v">${num(r.entry)}</span><small>entries${r.warn ? " · over-counts" : ""}</small></div><div class="dk-ep-sp">${spark(r.daily)}</div></div>
         <div class="dk-ep-bar"><i style="--w:${(100 * r.entry / max).toFixed(1)}%"></i></div>
         <div class="dk-ep-s"><span><b>${fmt(r.calls)}</b> calls</span><span><b>${fmt(r.chats)}</b> chats</span><span><b>${r.e2e == null ? "—" : r.e2e.toFixed(1) + "%"}</b> end to end</span></div>
       </div>`).join("");
-    const tot = m.app7 + m.web7, appP = pct(m.app7, tot), callP = pct(m.calls7, m.calls7 + m.chats7);
+    const tot = m.app7 + m.web7, appP = pct(m.app7, tot) || 0, callP = pct(m.calls7, m.calls7 + m.chats7) || 0;
     const top = m.eps[0];
     return `
-      ${rv(0, `<p class="dk-eyebrow"><span class="dk-n">05</span>${ic("door","ic-eyebrow")} Entry Points · ${m.range}</p>`)}
-      ${rv(1, `<h2 class="dk-h">${top ? `<span class="pos">${esc(top.title)}</span> brings the most people in.` : "Where people come in from."}</h2>`)}
-      <div class="dk-eps">${cards}</div>
-      ${rv(8, `<div class="dk-mix">
-        <div class="dk-mix-row" data-go="overview"><span class="k">App vs Web</span><div class="dk-mix-bar"><i class="a" style="--w:${(appP || 0).toFixed(1)}%">${appP == null ? "" : `App ${appP.toFixed(0)}%`}</i><i class="b" title="Web ${appP == null ? "" : (100 - appP).toFixed(1)}%">${appP == null || appP > 92 ? "" : `Web ${(100 - appP).toFixed(0)}%`}</i></div></div>
-        <div class="dk-mix-row" data-go="overview"><span class="k">Call vs Chat</span><div class="dk-mix-bar"><i class="c" style="--w:${(callP || 0).toFixed(1)}%">${callP == null ? "" : `Call ${callP.toFixed(0)}%`}</i><i class="d">${callP == null || callP > 92 ? "" : `Chat ${(100 - callP).toFixed(0)}%`}</i></div></div>
-      </div>`)}
-      ${rv(9, `<div class="dk-foot"><span class="dk-range">Entries and connects from Pinot · conversation mix from Yukti</span>${go("ep-deep")}</div>`)}`;
+      ${head("05", "door", `Entry Points · ${m.range}`, top ? `<span class="pos">${esc(top.title)}</span> brings the most people in.` : "Where people come in from.",
+        rv(1, `<div class="dk-badge dk-badge-d" data-go="overview">${donut([{ v: appP, c: "var(--accent)" }, { v: 100 - appP, c: "var(--warn)" }], `${appP.toFixed(0)}%`, "on app")}<span><i class="sw" style="background:var(--accent)"></i> App ${fmt(m.app7)}<br><i class="sw" style="background:var(--warn)"></i> Web ${fmt(m.web7)}</span></div>`)
+        + rv(2, `<div class="dk-badge dk-badge-d" data-go="overview">${donut([{ v: callP, c: "var(--au-red)" }, { v: 100 - callP, c: "#6B4EFF" }], `${callP.toFixed(0)}%`, "calls")}<span><i class="sw" style="background:var(--au-red)"></i> Calls ${fmt(m.calls7)}<br><i class="sw" style="background:#6B4EFF"></i> Chats ${fmt(m.chats7)}</span></div>`))}
+      <div class="dk-body dk-eps">${cards}</div>
+      ${rv(10, `<div class="dk-foot"><span class="dk-range">Entries and connects from Pinot · line = daily entries, last 14 days · mix from Yukti</span>${go("ep-deep")}</div>`)}`;
   }
 
   function sInsight(m) {
     const A = m.A;
-    const head = rv(0, `<p class="dk-eyebrow"><span class="dk-n">06</span>${ic("spark","ic-eyebrow")} Conversation Insights · ${m.range}</p>`);
-    if (!A || !A.total) return `${head}${rv(1, `<h2 class="dk-h">What people ask, read by AI every 4 hours.</h2>`)}
-      ${rv(2, `<div class="dk-empty" data-go="analyser">The reading of these days hasn't landed yet. Open the tab to see the latest.</div>`)}
+    if (!A || !A.total) return `${head("06", "spark", `Conversation Insights · ${m.range}`, "What people ask, read by AI every 4 hours.")}
+      <div class="dk-body">${rv(2, `<div class="dk-empty" data-go="analyser">${ic("spark", "ic-big")}<p>The AI reading of these days hasn't landed yet.<br>Open the tab to see the latest.</p></div>`)}</div>
       ${rv(3, `<div class="dk-foot"><span class="dk-range"></span>${go("analyser")}</div>`)}`;
-    const top = A.ranked.slice(0, 6), tmax = top.length ? top[0][1].n : 1;
-    const bars = top.map(([k, t], i) => `<div class="dk-tp rv" style="--i:${i + 2}" data-go="analyser"><span class="n">${esc(A.tl(k))}</span><div class="tr"><i style="--w:${(100 * t.n / tmax).toFixed(1)}%"></i></div><span class="p">${pct(t.n, A.real).toFixed(0)}%</span><em class="dk-tp-n">${fmt(t.n)} chats</em></div>`).join("");
+    const top = A.ranked.slice(0, 8), tmax = top.length ? top[0][1].n : 1;
+    const bars = top.map(([k, t], i) => `<div class="dk-tp rv" style="--i:${i + 4}" data-go="analyser"><span class="n">${esc(A.tl(k))}</span><div class="tr"><i style="--w:${(100 * t.n / tmax).toFixed(1)}%"><em class="c" style="--c:${(100 * t.calls / (t.n || 1)).toFixed(0)}%"></em></i></div><span class="p">${pct(t.n, A.real).toFixed(0)}%</span><em class="dk-tp-n">${fmt(t.n)} · ${pct(t.calls, t.n).toFixed(0)}% calls</em></div>`).join("");
     const ring = (i, k, v, col, sub) => rv(i, `<div class="dk-ring-card" data-go="analyser">
       <svg viewBox="0 0 42 42"><circle class="bg" cx="21" cy="21" r="16"/><circle class="fg" cx="21" cy="21" r="16" style="--p:${(v || 0).toFixed(1)};stroke:${col}"/></svg>
       <div><span class="v">${num(v, { dec: 0, suf: "%" })}</span><span class="k">${k}</span><small>${sub}</small></div></div>`);
-    const t0 = top[0];
-    return `${head}
-      ${rv(1, `<h2 class="dk-h">${t0 ? `Most asked: <span class="vio">${esc(A.tl(t0[0]))}</span>, ${pct(t0[1].n, A.real).toFixed(0)}% of real questions.` : "What people ask."}</h2>`)}
-      <div class="dk-split wide">
-        <div class="dk-topics">${bars}</div>
-        <div class="dk-rings">
-          ${ring(8, "had a real question", pct(A.real, A.total), "#6B4EFF", `${fmt(A.real)} of ${fmt(A.total)} read`)}
-          ${ring(9, "hit a problem", pct(A.withIssue, A.real), "#B45309", "AI read of the chat")}
-          ${ring(10, "left unhappy", pct(A.neg, A.real), "#C8102E", "AI read of the chat")}
+    const iss = A.issues.slice(0, 4), imax = iss.length ? iss[0][1] : 1;
+    const issues = iss.length ? rv(13, `<div class="dk-panel dk-iss"><p class="dk-ph">What goes wrong most</p>${iss.map(([k, n], j) => `<div class="dk-is" style="--j:${j}"><span>${esc(A.il(k))}</span><div class="tr"><i style="--w:${(100 * n / imax).toFixed(0)}%"></i></div><b>${pct(n, A.real).toFixed(0)}%</b></div>`).join("")}</div>`) : "";
+    const t0 = top[0], tc = A.type.call.n, tt = A.type.chat.n;
+    return `${head("06", "spark", `Conversation Insights · ${m.range}`, t0 ? `Most asked: <span class="vio">${esc(A.tl(t0[0]))}</span>, ${pct(t0[1].n, A.real).toFixed(0)}% of real questions.` : "What people ask.",
+        badge(1, num(A.total), "conversations read") + badge(2, num(A.ranked.length), "topics found") + badge(3, `${A.daysWith}/${m.wk.length}`, "days analysed"))}
+      <div class="dk-body dk-b-insight">
+        ${rv(4, `<div class="dk-panel dk-topics"><p class="dk-ph">Top questions <span class="dk-legend"><i class="sw" style="background:#6B4EFF"></i> share · <i class="sw" style="background:#3B2A99"></i> part that were calls</span></p>${bars}</div>`)}
+        <div class="dk-col-r">
+          <div class="dk-rings">
+            ${ring(10, "had a real question", pct(A.real, A.total), "#6B4EFF", `${fmt(A.real)} of ${fmt(A.total)} read`)}
+            ${ring(11, "hit a problem", pct(A.withIssue, A.real), "#B45309", "AI read of the chat")}
+            ${ring(12, "left unhappy", pct(A.neg, A.real), "#C8102E", "AI read of the chat")}
+          </div>
+          ${issues}
         </div>
       </div>
-      ${rv(11, `<div class="dk-foot"><span class="dk-range">Read by free AI models · ${A.daysWith} of ${m.wk.length} days analysed</span>${go("analyser")}</div>`)}`;
+      ${rv(14, `<div class="dk-foot"><span class="dk-range">Read by free AI models · ${fmt(tc)} calls, ${fmt(tt)} chats with a real question</span>${go("analyser")}</div>`)}`;
   }
 
   function sMap(m) {
@@ -312,12 +347,15 @@ const Deck = (() => {
       ["method", "lock", "Queries and logic (private)", "Shared accounts only"],
     ];
     return `
-      ${rv(0, `<p class="dk-eyebrow"><span class="dk-n">07</span>${ic("compass","ic-eyebrow")} Explore the dashboard</p>`)}
-      ${rv(1, `<h2 class="dk-h">Seven views. <span class="pos">One source of truth.</span></h2>`)}
-      <div class="dk-map">${tiles.map((t, i) => `<button type="button" class="dk-tile rv" style="--i:${i + 2}" data-go="${t[0]}">
-        <span class="dk-tile-ic">${ic(t[1])}</span><b>${esc(TAB_NAME[t[0]])}</b><small>${esc(t[2])}</small><em>${esc(t[3])}</em></button>`).join("")}</div>
-      ${rv(9, `<div class="dk-foot center"><button type="button" class="dk-enter" data-go="pulse">Enter the dashboard <span class="dk-chev"><i></i><i></i><i></i></span></button></div>`)}`;
+      ${head("07", "compass", "Explore the dashboard", `Seven views. <span class="pos">One source of truth.</span>`,
+        badge(1, num(m.convAll), "conversations so far") + badge(2, num(m.all.length), "days of data") + badge(3, "4h", "AI read refresh"))}
+      <div class="dk-body dk-map">${tiles.map((t, i) => `<button type="button" class="dk-tile rv" style="--i:${i + 4}" data-go="${t[0]}">
+        <span class="dk-tile-ic">${ic(t[1])}</span><b>${esc(TAB_NAME[t[0]])}</b><small>${esc(t[2])}</small><em>${esc(t[3])}</em><span class="dk-tile-bg">${ic(t[1])}</span></button>`).join("")}
+        <button type="button" class="dk-tile dk-tile-again rv" style="--i:11" data-act="first"><span class="dk-tile-ic">${ic("repeat")}</span><b>Start again</b><small>Back to slide 1</small><em>Press Home</em></button>
+      </div>
+      ${rv(12, `<div class="dk-foot center"><button type="button" class="dk-enter" data-go="pulse">Enter the dashboard <span class="dk-chev"><i></i><i></i><i></i></span></button></div>`)}`;
   }
+
 
   const RENDER = { cover: sCover, pulse: sPulse, funnel: sFunnel, trends: sTrends, eps: sEps, insight: sInsight, map: sMap };
 
@@ -425,6 +463,7 @@ const Deck = (() => {
     // Any element with data-go (links, cards, charts) jumps to that tab.
     document.getElementById("deck").addEventListener("click", e => {
       if (e.target.closest("[data-act='next']")) { next(); return; }
+      if (e.target.closest("[data-act='first']")) { show(0); return; }
       const g = e.target.closest("[data-go]"); if (g && g.dataset.go) toDashboard(g.dataset.go);
     });
     document.addEventListener("fullscreenchange", syncFs);
