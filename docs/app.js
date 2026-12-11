@@ -72,7 +72,7 @@ const state = {
   cache: new Map(),
   view: "range",
   channel: "all",
-  tab: "pulse",
+  tab: "deck",   // the presentation is the landing view
   selectedEps: new Set(["M", "B", "N", "Bn", "WBn", "WN"]),
   selectedAstros: null,   // null = all (lazy init on first render)
   dailyStages: new Set(["Entry"]),
@@ -1716,6 +1716,7 @@ function switchTab(tab) {
   if (tab === "method") loadMethod();
   document.querySelectorAll(".dash-tab").forEach(b => b.classList.toggle("active", b.dataset.tab===tab));
   document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("hidden", p.dataset.tab!==tab));
+  if (typeof Deck !== "undefined") Deck.onTab(tab);
 }
 
 // =============================================================================
@@ -1759,6 +1760,7 @@ async function refresh() {
     state.lastDates = dates; state.lastSnaps = snaps;
     renderMeta(from, to, snaps);
     rerenderAll();
+    if (typeof Deck !== "undefined") Deck.build();
     const link = document.getElementById("raw-link");
     if (dates.length) link.href = `data/${dates[dates.length-1]}.json`;
   } catch (e) {
@@ -1800,5 +1802,6 @@ async function bootstrap() {
   if (liveBox) liveBox.addEventListener("change", () => runAnalyser(true));
 
   renderEntryPointControls();
+  switchTab(state.tab);
   await refresh();
 }
