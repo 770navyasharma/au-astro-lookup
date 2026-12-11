@@ -62,7 +62,7 @@ const DAILY_STAGES = [
   { label: "Completed (combined)", kind: "combo", li: ["s5_call_completed","s5_chat_completed"], nli: ["s7_call_completed","s7_chat_completed"] },
 ];
 
-const STAGE_PALETTE = ["#C8102E","#0F7B6C","#B45309","#6B4EFF","#1A1815","#A555CC","#E6963B","#2F8DEE","#D63384","#20C997"];
+const STAGE_PALETTE = ["#C8102E","#0F7B6C","#B45309","#6B4EFF","#64748B","#A555CC","#E6963B","#2F8DEE","#D63384","#20C997"];
 
 // =============================================================================
 // STATE
@@ -91,6 +91,7 @@ function currentTheme() { return document.documentElement.getAttribute("data-the
 function setTheme(t) {
   document.documentElement.setAttribute("data-theme", t);
   try { localStorage.setItem("au_theme", t); } catch {}
+  applyChartTheme();
   const icon = document.querySelector("#theme-toggle .theme-icon");
   if (icon) icon.textContent = t === "light" ? "🌙" : "☀️";
   if (state.lastSnaps && state.lastSnaps.length) rerenderAll();
@@ -390,9 +391,29 @@ function fmtDuration(sec) {
 function fmtPct(n) { if (n==null||isNaN(n)) return "—"; return `${Number(n).toFixed(1)}%`; }
 function escapeHtml(s) { return String(s??"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim() || "#999"; }
+// Chart look follows the light/dark theme (text colour, font). Visual only.
+function applyChartTheme() {
+  if (!window.Chart) return;
+  Chart.defaults.color = cssVar("--muted");
+  Chart.defaults.font.family = "Inter";
+  Chart.defaults.elements.point.borderWidth = 2;
+  Chart.defaults.elements.point.hoverBorderWidth = 3;
+}
+applyChartTheme();
+// Soft left-to-right fade for horizontal bars (hex colour in, gradient out).
+function barGrad(color) {
+  return c => {
+    const a = c.chart.chartArea;
+    if (!a) return color;
+    const g = c.chart.ctx.createLinearGradient(a.left, 0, a.right, 0);
+    g.addColorStop(0, color + "8C"); g.addColorStop(1, color);
+    return g;
+  };
+}
 function tooltipCfg() {
   return {
-    backgroundColor: "#1A1815", titleColor: "#F4EBE0", bodyColor: "#F4EBE0",
+    backgroundColor: "rgba(26,24,21,0.92)", titleColor: "#F4EBE0", bodyColor: "#F4EBE0",
+    cornerRadius: 10, boxPadding: 4, usePointStyle: true, caretSize: 6,
     titleFont: { family: "Inter", size: 13, weight: "600" },
     bodyFont: { family: "JetBrains Mono", size: 12 },
     padding: 12, borderColor: "rgba(244,235,224,0.15)", borderWidth: 1,
@@ -597,7 +618,7 @@ function renderRank(agg) {
   const labels = rows.map(r => r.title);
   const datasets = visibleStages.map((s, i) => ({
     label: s.label, data: rows.map(r => r.stages[s.label]||0),
-    backgroundColor: STAGE_PALETTE[i % STAGE_PALETTE.length], borderRadius: 4,
+    backgroundColor: STAGE_PALETTE[i % STAGE_PALETTE.length], borderRadius: 6,
   }));
   state.charts.rank = new Chart(canvas, {
     type: "bar", data: { labels, datasets },
@@ -637,7 +658,7 @@ function drawHBar(canvasId, items, color, key) {
   if (!canvas) return;
   state.charts[key] = new Chart(canvas, {
     type: "bar",
-    data: { labels: items.map(i=>i.title), datasets: [{ label: "Connected", data: items.map(i=>i.val), backgroundColor: color, borderRadius: 4 }] },
+    data: { labels: items.map(i=>i.title), datasets: [{ label: "Connected", data: items.map(i=>i.val), backgroundColor: barGrad(color), hoverBackgroundColor: color, borderRadius: 8, borderSkipped: false, maxBarThickness: 26 }] },
     options: { indexAxis:"y", responsive:true, maintainAspectRatio:false,
       plugins: { legend:{display:false}, tooltip: tooltipCfg() },
       scales: {
@@ -914,7 +935,7 @@ function hbar(key, canvasId, labels, values, color, tip) {
   if (!canvas) return;
   state.charts[key] = new Chart(canvas, {
     type: "bar",
-    data: { labels, datasets: [{ data: values, backgroundColor: color, borderRadius: 4 }] },
+    data: { labels, datasets: [{ data: values, backgroundColor: barGrad(color), hoverBackgroundColor: color, borderRadius: 8, borderSkipped: false, maxBarThickness: 22 }] },
     options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, animation: { duration: reduceMotion() ? 0 : 900 },
       layout: { padding: { left: 4 } },
       plugins: { legend: { display: false }, tooltip: { ...tooltipCfg(), callbacks: { label: tip } } },
@@ -999,7 +1020,7 @@ function anTrend(A, blocks) {
       return t ? +pctOf(c, t).toFixed(1) : null;
     }),
     borderColor: STAGE_PALETTE[i % STAGE_PALETTE.length], backgroundColor: STAGE_PALETTE[i % STAGE_PALETTE.length] + "22",
-    tension: 0.35, borderWidth: 2, pointRadius: 3, pointHoverRadius: 6, spanGaps: true,
+    tension: 0.35, borderWidth: 2.5, pointRadius: 3, pointHoverRadius: 7, pointBackgroundColor: cssVar("--paper"), spanGaps: true,
   }));
   const tc = document.getElementById("chart-topic-trend");
   if (!tc) return;
@@ -1141,7 +1162,7 @@ function renderMA(dates, snaps) {
     data: { labels: dates, datasets: [
       { label: m.label, data: vals.slice(off), borderColor: "#C8102E", backgroundColor: "#C8102E22", tension: 0.3, borderWidth: 2,
         pointRadius: flagged.map(f => f ? 7 : 2), pointBackgroundColor: flagged.map(f => f ? "#C8102E" : "#C8102E"), pointHoverRadius: 6 },
-      { label: "7-day average", data: ma.slice(off), borderColor: "#1A1815", borderDash: [6, 4], borderWidth: 2, pointRadius: 0, tension: 0.3 },
+      { label: "7-day average", data: ma.slice(off), borderColor: cssVar("--ink"), borderDash: [6, 4], borderWidth: 2, pointRadius: 0, tension: 0.3 },
     ] },
     options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
       plugins: { legend: { position: "top", align: "end", labels: { font: { family: "Inter", size: 11 }, usePointStyle: true, boxWidth: 8 } }, tooltip: tooltipCfg() },
