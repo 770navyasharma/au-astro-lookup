@@ -1,18 +1,22 @@
 // =============================================================================
-// PRESENTATION (first tab): a 7-slide walk-through of the dashboard, built from the
-// same Drive data as every other tab. It always uses App + Web and the latest days,
-// so it reads the same whatever filters are set further down.
-// Keys: ← → (or Space / PgUp / PgDn) move, 1-7 jump, F full screen, D dashboard.
+// PRESENTATION (first tab): a 7-slide walk-through. Slide 1 is the overview, slides 2-4
+// are clickable flowcharts of how the system works (data, security, AI), 5-6 are live
+// numbers and 7 hands over to the dashboard. Built from the same Drive data as every
+// other tab, always App + Web and the latest days, whatever filters are set below.
+// Slides are drawn on a fixed 1600px-wide canvas that is scaled to the screen, so the
+// layout is the same in a small window and in full screen.
+// Keys: ← → (or Space / PgUp / PgDn) step through a flowchart, then move slides;
+// 1-7 jump, F full screen, D dashboard.
 // =============================================================================
 const Deck = (() => {
   const SLIDES = [
-    { key: "cover",   label: "At a glance",   tab: "overview" },
-    { key: "pulse",   label: "Daily Check",   tab: "pulse" },
-    { key: "funnel",  label: "Funnel",        tab: "ranking" },
-    { key: "trends",  label: "Trends",        tab: "trends" },
-    { key: "eps",     label: "Entry Points",  tab: "ep-deep" },
-    { key: "insight", label: "Conversations", tab: "analyser" },
-    { key: "map",     label: "Explore",       tab: null },
+    { key: "cover",  label: "Overview" },
+    { key: "pipe",   label: "Data flow" },
+    { key: "secure", label: "Security" },
+    { key: "ai",     label: "AI analyser" },
+    { key: "day",    label: "This week" },
+    { key: "funnel", label: "Funnel" },
+    { key: "ask",    label: "Over to you" },
   ];
   const TAB_NAME = { pulse: "Daily Check", overview: "Overview", ranking: "Funnel Ranking", trends: "Day-wise Trends",
     "ep-deep": "Entry Points", analyser: "Conversation Insights", method: "How it's calculated" };
@@ -38,6 +42,17 @@ const Deck = (() => {
     banner: '<rect x="3" y="5" width="18" height="11" rx="2"/><path class="a-shine" d="M8 5l-4 11"/><path d="M8 20h8"/>',
     lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path class="a-shackle" d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><rect class="a-day" x="13" y="13" width="4" height="4" rx="1" fill="currentColor"/>',
+    gear: '<g class="a-spin-slow"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></g>',
+    db: '<ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8v-13"/><path class="a-db1" d="M4.5 10c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/><path class="a-db2" d="M4.5 14.3c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/>',
+    code: '<path d="M8 7l-5 5 5 5"/><path d="M16 7l5 5-5 5"/><path class="a-blink" d="M13.5 5l-3 14"/>',
+    file: '<path d="M6 2.5h8l4.5 4.5v14.5H6z"/><path d="M14 2.5V7h4.5"/><path class="a-m1" d="M9 12h6"/><path class="a-m2" d="M9 15.5h6"/><path class="a-m3" d="M9 19h4"/>',
+    drive: '<path d="M8.5 3.5h7l6 10.5-3.5 6H6l-3.5-6z"/><path d="M8.5 3.5l6 10.5M15.5 3.5L9 14M2.5 14h19"/><circle class="a-bob" cx="12" cy="17" r="1.2" fill="currentColor"/>',
+    browser: '<rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="M2.5 8.5h19"/><circle cx="5.5" cy="6.3" r=".6" fill="currentColor"/><circle cx="7.7" cy="6.3" r=".6" fill="currentColor"/><path class="a-draw" d="M6 17l3.5-3.5 2.5 2 5-5"/>',
+    key: '<circle cx="8" cy="15" r="4.5"/><g class="a-key"><path d="M11.2 11.8L20 3M16.5 6.5l2.5 2.5M14.5 8.5l1.8 1.8"/></g>',
+    shield: '<path d="M12 2.5l8 3v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6z"/><path class="a-draw" d="M8.3 12.2l2.6 2.6 5-5"/>',
+    eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><g class="a-look"><circle cx="12" cy="12" r="3"/></g>',
+    robot: '<rect x="4" y="7.5" width="16" height="12" rx="3"/><path d="M12 7.5V4"/><circle class="a-bob" cx="12" cy="3.2" r="1.2"/><circle class="a-t1" cx="9" cy="13" r="1.2"/><circle class="a-t3" cx="15" cy="13" r="1.2"/><path d="M9.5 16.5h5M2 12.5v3M22 12.5v3"/>',
+    alert: '<path d="M12 3l10 18H2z"/><g class="a-blink"><path d="M12 10v4.5"/><circle cx="12" cy="17.5" r=".7" fill="currentColor"/></g>',
   };
   const ic = (name, cls = "") => `<svg class="ic ic-${name} ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON[name] || ""}</svg>`;
   const EP_ICON = { M: "menu", B: "navbar", N: "bell", Bn: "banner", WBn: "banner", WN: "bell" };
@@ -130,24 +145,153 @@ const Deck = (() => {
       const p = D(d).pinot || {}, L = p[`ep_${r.ep}_li`] || {}, N = p[`ep_${r.ep}_nli`] || {}, k = `s1_${ENTRY_KEYS[r.ep]}`;
       return (Number(L[k]) || 0) + (Number(N[k]) || 0);
     });
+    // a tiny real example of one day's stored JSON (counts only) for the pipeline slide
+    const L = D(latest), st = (L.yukti || {}).stats || {}, yt = (L.yukti || {}).totals || {}, pm = (L.pinot || {}).ep_M_li || {};
+    m.sample = { date: latest,
+      yukti: { total_conversations: st.total_conversations, calls: yt.overall_calls, chats: yt.overall_chats, repeat_percentage: st.repeat_percentage },
+      pinot: { installs: ((L.pinot || {}).installs || {}).installs, ep_M_li: Object.fromEntries(Object.entries(pm).slice(0, 3)) } };
+    // AI analyser coverage over the last 30 days, and the model that labelled the latest day
+    const a30 = all.filter(d => d > addDays(latest, -30));
+    const hasA = d => !!D(d).analysis;
+    const lastA = [...all].reverse().find(hasA);
+    m.ai = { of: a30.length, done: a30.filter(hasA).length, missing: a30.filter(d => !hasA(d)).reverse(),
+      model: lastA ? String(D(lastA).analysis.model || "") : "" };
     return m;
   }
 
+  // How the Conversation Analyser works: Groq's free tier, three open models tried in order.
+  // The model that labelled the latest day comes from the saved analysis.
+  const GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
+  function aiInfo(model) {
+    const used = String(model || "").split(",")[0].trim();
+    return {
+      provider: "Groq API · free tier", models: GROQ_MODELS.map(x => x.split("/")[1]).join(" → "), cost: "₹0", used,
+      llm: `The job sends 10 prepared chats in one request to ${GROQ_MODELS[0]} on Groq's free tier, which keeps no inference data. When a model reaches its free daily limit, the next one takes over: ${GROQ_MODELS.slice(1).join(", then ")}. The answer must be strict JSON from a fixed list of labels.${used ? ` Latest day labelled by ${used}.` : ""}`,
+      chips: [["3", "free models, in order"], ["10", "chats per request"], ["₹0", "cost"]],
+    };
+  }
+  const AI_RUN = {
+    every: "2 hours",
+    schedule: "An \"Analyser timer\" on GitHub Actions starts the job every 2 hours; GitHub's own schedule is only a backup. If a run's 40 minutes end with older days still missing, the next run starts straight away.",
+    retry: "If the model says \"too many requests\", the job waits and tries again. If a model's free daily limit is used up, the next model takes over. If all three are used up or Groq is down, it stops and the next run carries on from there. A chat the model can't read after 3 tries shows as \"could not be analysed\" and is never guessed into a topic. A day counts as done only when all its chats are handled.",
+  };
+
   // ---------------------------------------------------------------- slides
+  // ---------------------------------------------------------------- shared pieces
+  const head = (n, icn, eb, h, side = "") => `<div class="dk-head">
+      ${rv(0, `<div class="dk-head-l"><p class="dk-eyebrow"><span class="dk-n">${n}</span>${ic(icn, "ic-eyebrow")} ${eb}</p><h2 class="dk-h">${h}</h2></div>`)}
+      ${side ? `<div class="dk-badges">${side}</div>` : ""}
+    </div>`;
+  const badge = (i, v, k, cls = "") => rv(i, `<div class="dk-badge ${cls}"><b>${v}</b><span class="bk">${k}</span></div>`);
+  const spark = (vals, cls = "") => {
+    const v = vals.map(x => x == null ? null : Number(x)), ok = v.filter(x => x != null);
+    if (ok.length < 2) return "";
+    const lo = Math.min(...ok), hi = Math.max(...ok), rg = hi - lo || 1, n = v.length;
+    const pts = v.map((x, i) => x == null ? null : [100 * i / (n - 1), 28 - 24 * (x - lo) / rg]).filter(Boolean);
+    const d = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+    const last = pts[pts.length - 1];
+    return `<svg class="dk-spark ${cls}" viewBox="0 0 100 30" preserveAspectRatio="none"><path class="a" d="${d} L100,30 L0,30 Z"/><path class="l" d="${d}"/></svg><i class="dk-spark-dot" style="left:${last[0]}%;top:${(100 * last[1] / 30).toFixed(1)}%"></i>`;
+  };
+  const donut = (parts, center, sub) => {
+    let acc = 0;
+    const segs = parts.map((p, i) => { const s = `<circle class="seg" cx="21" cy="21" r="15.9" style="--p:${p.v.toFixed(2)};--o:${(25 - acc).toFixed(2)};--d:${i * 0.35}s;stroke:${p.c}"/>`; acc += p.v; return s; }).join("");
+    return `<div class="dk-donut"><svg viewBox="0 0 42 42"><circle class="bg" cx="21" cy="21" r="15.9"/>${segs}</svg><div class="c"><b>${center}</b><small>${sub}</small></div></div>`;
+  };
+
+  // ---------------------------------------------------------------- interactive flowchart
+  // A flow is a set of nodes on a fixed board, edges between them, and an ordered list of
+  // steps. → (or a click on a node / the step dots) moves one step: the node lights up, the
+  // edges into it carry a moving packet, and the side panel explains that step.
+  const FLOWS = {};
+  function flow(id, F) {
+    FLOWS[id] = F;
+    const edges = F.edges.map((e, i) => `<path class="fl-e" id="${id}-e${i}" data-e="${i}"/>
+        <circle class="fl-pk" data-e="${i}" r="7"><animateMotion dur="1.6s" repeatCount="indefinite"><mpath href="#${id}-e${i}"/></animateMotion></circle>
+        ${e[2] ? `<text class="fl-el" data-e="${i}">${esc(e[2])}</text>` : ""}`).join("");
+    const nodes = F.nodes.map(n => {
+      const k = F.steps.findIndex(s => s.n === n.id);
+      return `<button type="button" class="fl-node t-${n.tone || "red"}" data-flow="${id}" data-step="${k}" data-node="${n.id}">
+        <span class="fl-ic">${ic(n.icon)}</span><span class="fl-tx"><b>${esc(n.t).replace(/-/g, "\u2011")}</b><small>${esc(n.s || "")}</small></span>${k >= 0 ? `<span class="fl-num">${k + 1}</span>` : ""}</button>`;
+    }).join("");
+    const lanes = (F.lanes || []).map((l, i) => `<div class="fl-lane" data-lane="${i}"><span>${esc(l.t)}</span></div>`).join("");
+    const dots = F.steps.map((s, k) => `<button type="button" class="fl-dot" data-flow="${id}" data-step="${k}" title="${esc(s.t.replace(/<[^>]+>/g, ""))}">${k + 1}</button>`).join("");
+    return `<div class="fl-root" data-flow-root="${id}">
+      <div class="fl-board">${lanes}<svg class="fl-edges">${edges}</svg>${nodes}</div>
+      <aside class="fl-panel">
+        <div class="fl-ctl"><button type="button" class="fl-play" data-flow="${id}">▶ Play</button><div class="fl-dots">${dots}</div></div>
+        <div class="fl-detail" id="${id}-detail"></div>
+        ${F.foot ? `<div class="fl-foot">${F.foot}</div>` : ""}
+      </aside></div>`;
+  }
+  // Place nodes, lanes and edges for the board's real size, so the chart fills whatever
+  // box it gets (wide, tall, full screen or a laptop window) instead of leaving gaps.
+  function layoutFlow(id) {
+    const F = FLOWS[id], root = document.querySelector(`[data-flow-root="${id}"]`); if (!F || !root) return;
+    const board = root.querySelector(".fl-board"), bw = board.clientWidth, bh = board.clientHeight;
+    if (!bw || !bh) return;
+    const sx = bw / F.w, sy = bh / F.h, R = {};
+    for (const n of F.nodes) R[n.id] = { x: n.x * sx, y: n.y * sy, w: n.w * sx, h: Math.max(n.h * sy, 84) };
+    for (const n of F.nodes) { const r = R[n.id]; r.y = Math.min(r.y, bh - r.h); }
+    root.querySelectorAll(".fl-node").forEach(b => { const r = R[b.dataset.node]; Object.assign(b.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` }); });
+    root.querySelectorAll(".fl-lane").forEach(el => { const l = F.lanes[Number(el.dataset.lane)]; Object.assign(el.style, { left: `${l.x * sx}px`, top: `${l.y * sy}px`, width: `${l.w * sx}px`, height: `${l.h * sy}px` }); });
+    const svg = root.querySelector(".fl-edges"); svg.setAttribute("viewBox", `0 0 ${bw} ${bh}`); svg.setAttribute("width", bw); svg.setAttribute("height", bh);
+    F.edges.forEach((e, i) => {
+      const a = R[e[0]], b = R[e[1]], ay = a.y + a.h / 2, by = b.y + b.h / 2, ax = a.x + a.w / 2, bx = b.x + b.w / 2;
+      let x1, y1, x2, y2, d;
+      if (b.x >= a.x + a.w - 4) { x1 = a.x + a.w; y1 = ay; x2 = b.x; y2 = by; }
+      else if (b.x + b.w <= a.x + 4) { x1 = a.x; y1 = ay; x2 = b.x + b.w; y2 = by; }
+      else { x1 = ax; x2 = bx; if (by > ay) { y1 = a.y + a.h; y2 = b.y; } else { y1 = a.y; y2 = b.y + b.h; } }
+      if (y1 === ay) { const mx = (x1 + x2) / 2; d = `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`; }
+      else { const my = (y1 + y2) / 2; d = `M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}`; }
+      const p = svg.querySelector(`#${id}-e${i}`); p.setAttribute("d", d);
+      const t = svg.querySelector(`text[data-e="${i}"]`);
+      if (t) { t.setAttribute("x", (x1 + x2) / 2); t.setAttribute("y", (y1 + y2) / 2 - 10); }
+    });
+  }
+  const flowState = {};
+  function setStep(id, k) {
+    const F = FLOWS[id], root = document.querySelector(`[data-flow-root="${id}"]`); if (!F || !root) return;
+    k = Math.max(0, Math.min(F.steps.length - 1, k)); flowState[id] = k;
+    const seen = new Set(F.steps.slice(0, k + 1).map(s => s.n)), live = new Set(F.steps[k].e || []), done = new Set(F.steps.slice(0, k + 1).flatMap(s => s.e || []));
+    root.querySelectorAll(".fl-node").forEach(b => { const n = b.dataset.node; b.classList.toggle("on", n === F.steps[k].n); b.classList.toggle("done", seen.has(n) && n !== F.steps[k].n); });
+    root.querySelectorAll("[data-e]").forEach(el => { const e = Number(el.dataset.e); el.classList.toggle("live", live.has(e)); el.classList.toggle("done", done.has(e) && !live.has(e)); });
+    root.querySelectorAll(".fl-dot").forEach(d => { const j = Number(d.dataset.step); d.classList.toggle("on", j === k); d.classList.toggle("done", j < k); });
+    const s = F.steps[k];
+    const det = document.getElementById(`${id}-detail`);
+    det.innerHTML = `<p class="fl-k">Step ${k + 1} of ${F.steps.length}</p><h3>${s.t}</h3><p class="fl-d">${s.d}</p>
+      ${s.code ? `<div class="fl-code">${s.code.split("|").map(c => `<code>${esc(c.trim())}</code>`).join("")}</div>` : ""}
+      ${s.viz || ""}
+      <p class="fl-hint">${k < F.steps.length - 1 ? `→ next: ${esc(F.steps[k + 1].t.replace(/<[^>]+>/g, ""))}` : "→ next slide"}</p>`;
+    det.classList.remove("pop"); void det.offsetWidth; det.classList.add("pop");
+  }
+  let playT = null;
+  function play(id, btn) {
+    if (playT) { clearInterval(playT); playT = null; document.querySelectorAll(".fl-play").forEach(b => b.textContent = "▶ Play"); if (btn && btn.dataset.playing === id) { btn.dataset.playing = ""; return; } }
+    const F = FLOWS[id]; if (!F) return;
+    if ((flowState[id] || 0) >= F.steps.length - 1) setStep(id, 0);
+    btn.textContent = "❚❚ Pause"; btn.dataset.playing = id;
+    playT = setInterval(() => { const k = (flowState[id] || 0) + 1; if (k >= F.steps.length) { clearInterval(playT); playT = null; btn.textContent = "▶ Play"; btn.dataset.playing = ""; return; } setStep(id, k); }, 3400);
+  }
+  const jsonViz = obj => `<pre class="fl-json">${esc(JSON.stringify(obj, null, 1)).replace(/&quot;([^&]+)&quot;:/g, '<i>"$1"</i>:')}</pre>`;
+  const chipsViz = (arr) => `<div class="fl-chips">${arr.map(([a, b]) => `<span><b>${a}</b>${b}</span>`).join("")}</div>`;
+
+  // ---------------------------------------------------------------- 1 overview
   function sCover(m) {
     const orbit = m.astros.slice(0, 4).map((a, i) =>
       `<div class="dk-planet p${i}" data-go="overview"><span class="dk-pl-dot"></span><span class="dk-pl-l"><b>${esc(a.name)}</b><small>${a.share == null ? "—" : a.share.toFixed(0) + "%"} · ${fmt(a.n)}</small></span></div>`).join("");
     const Z = ["♈", "♉", "♊", "♋", "♌", "♍", "♎", "♏", "♐", "♑", "♒", "♓"];
-    const zod = Z.map((g, i) => { const a = (i * 30 - 90) * Math.PI / 180; return `<text x="${(50 + 45.5 * Math.cos(a)).toFixed(2)}" y="${(50 + 45.5 * Math.sin(a)).toFixed(2)}">${g}\uFE0E</text>`; }).join("")
+    const zod = Z.map((g, i) => { const a = (i * 30 - 90) * Math.PI / 180; return `<text x="${(50 + 45.5 * Math.cos(a)).toFixed(2)}" y="${(50 + 45.5 * Math.sin(a)).toFixed(2)}">${g}︎</text>`; }).join("")
       + Z.map((_, i) => { const a = (i * 30 - 75) * Math.PI / 180; return `<line x1="${(50 + 41 * Math.cos(a)).toFixed(2)}" y1="${(50 + 41 * Math.sin(a)).toFixed(2)}" x2="${(50 + 49.5 * Math.cos(a)).toFixed(2)}" y2="${(50 + 49.5 * Math.sin(a)).toFixed(2)}"/>`; }).join("");
     const kpi = (i, icn, k, v) => rv(i, `<div class="dk-kpi" data-go="overview">${ic(icn, "ic-kpi")}<span class="k">${k}</span><span class="v">${v}</span></div>`);
+    const cov = [["pulse", "sun", "Daily Check", "today vs a usual day"], ["overview", "users", "Overview", "totals & astrologers"], ["ranking", "funnel", "Funnel Ranking", "every step, every entry"],
+      ["trends", "trend", "Day-wise Trends", "7-day averages"], ["ep-deep", "door", "Entry Points", "calls vs chats"], ["analyser", "spark", "Conversation Insights", "what people ask (AI)"], ["method", "lock", "How it's calculated", "queries & logic"]];
     return `
       <div class="dk-cover">
         <div class="dk-cover-l">
           ${rv(0, `<p class="dk-eyebrow">${ic("spark", "ic-eyebrow")} Amar Ujala · AI Astro Talk · App + Web</p>`)}
           ${rv(1, `<h1 class="dk-title">Four AI astrologers.<br><em>Talking to thousands.</em></h1>`)}
-          ${rv(2, `<p class="dk-mega">${num(m.convAll)}</p><p class="dk-mega-cap">conversations since ${shortDate(m.all[0])} · ${m.all.length} days of data</p>`)}
-          ${rv(3, `<button type="button" class="dk-start" data-act="next">Start the tour <span class="dk-chev"><i></i><i></i><i></i></span></button>`)}
+          ${rv(2, `<div class="dk-mega-row"><p class="dk-mega">${num(m.convAll)}</p><p class="dk-mega-cap">conversations since ${shortDate(m.all[0])}<br><b>${m.all.length}</b> days of data · refreshed daily</p></div>`)}
+          ${rv(3, `<button type="button" class="dk-start" data-act="next">See how it works <span class="dk-chev"><i></i><i></i><i></i></span></button>`)}
         </div>
         <div class="dk-cover-r rv" style="--i:2">
           <div class="dk-orbit">
@@ -167,197 +311,205 @@ const Deck = (() => {
         ${kpi(8, "repeat", "Came back", num(m.repeat7, { dec: 1, suf: "%" }))}
         ${kpi(9, "download", "App installs", num(m.installs7))}
       </div>
-      ${rv(10, `<div class="dk-foot"><span class="dk-range">Last 7 days · ${m.range}</span>${go("overview")}</div>`)}`;
+      ${rv(10, `<div class="dk-cov"><span class="dk-cov-k">What the dashboard covers</span>${cov.map(c => `<button type="button" class="dk-cov-i" data-go="${c[0]}">${ic(c[1])}<b>${c[2]}</b><small>${c[3]}</small></button>`).join("")}</div>`)}
+      ${rv(11, `<div class="dk-foot"><span class="dk-range">Numbers: last 7 days · ${m.range} · App + Web</span></div>`)}`;
   }
 
-  // ---------------------------------------------------------------- shared pieces
-  const head = (n, icn, eb, h, side = "") => `<div class="dk-head">
-      ${rv(0, `<div class="dk-head-l"><p class="dk-eyebrow"><span class="dk-n">${n}</span>${ic(icn, "ic-eyebrow")} ${eb}</p><h2 class="dk-h">${h}</h2></div>`)}
-      ${side ? `<div class="dk-badges">${side}</div>` : ""}
-    </div>`;
-  const badge = (i, v, k, cls = "") => rv(i, `<div class="dk-badge ${cls}"><b>${v}</b><span>${k}</span></div>`);
-  const spark = (vals, cls = "") => {
-    const v = vals.map(x => x == null ? null : Number(x)), ok = v.filter(x => x != null);
-    if (ok.length < 2) return "";
-    const lo = Math.min(...ok), hi = Math.max(...ok), rg = hi - lo || 1, n = v.length;
-    const pts = v.map((x, i) => x == null ? null : [100 * i / (n - 1), 28 - 24 * (x - lo) / rg]).filter(Boolean);
-    const d = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
-    const last = pts[pts.length - 1];
-    return `<svg class="dk-spark ${cls}" viewBox="0 0 100 30" preserveAspectRatio="none"><path class="a" d="${d} L100,30 L0,30 Z"/><path class="l" d="${d}"/></svg><i class="dk-spark-dot" style="left:${last[0]}%;top:${(100 * last[1] / 30).toFixed(1)}%"></i>`;
-  };
-  const donut = (parts, center, sub) => {
-    let acc = 0;
-    const segs = parts.map((p, i) => { const s = `<circle class="seg s${i}" cx="21" cy="21" r="15.9" style="--p:${p.v.toFixed(2)};--o:${(25 - acc).toFixed(2)};--d:${i * 0.35}s;stroke:${p.c}"/>`; acc += p.v; return s; }).join("");
-    return `<div class="dk-donut"><svg viewBox="0 0 42 42"><circle class="bg" cx="21" cy="21" r="15.9"/>${segs}</svg><div class="c"><b>${center}</b><small>${sub}</small></div></div>`;
-  };
-  const sp = (k, a) => a.map(d => k(D(d)));
+  // ---------------------------------------------------------------- 2 pipeline
+  function sPipe(m) {
+    const ex = m.sample;
+    const F = { w: 1020, h: 600,
+      lanes: [{ x: 0, y: 0, w: 222, h: 600, t: "Company sources" }, { x: 238, y: 0, w: 494, h: 600, t: "The engine · GitHub Actions + Python" }, { x: 748, y: 0, w: 272, h: 600, t: "Storage & screen" }],
+      nodes: [
+        { id: "pinot", x: 11, y: 70, w: 200, h: 110, icon: "db", t: "Apache Pinot", s: "app + web events", tone: "teal" },
+        { id: "yukti", x: 11, y: 420, w: 200, h: 110, icon: "chat", t: "Yukti API", s: "every call & chat", tone: "violet" },
+        { id: "clock", x: 252, y: 245, w: 200, h: 110, icon: "clock", t: "Scheduler", s: "02:00 IST + 3 backups", tone: "ink" },
+        { id: "snap", x: 252, y: 70, w: 200, h: 110, icon: "code", t: "daily_snapshot.py", s: "20 queries / day" },
+        { id: "yk", x: 252, y: 420, w: 200, h: 110, icon: "code", t: "pull_yukti.py", s: "all pages, no test chats" },
+        { id: "json", x: 518, y: 245, w: 200, h: 110, icon: "file", t: "Day JSON", s: "one file per day", tone: "amber" },
+        { id: "drive", x: 762, y: 70, w: 244, h: 110, icon: "drive", t: "Google Drive", s: "astro-data.json · private", tone: "teal" },
+        { id: "dash", x: 762, y: 420, w: 244, h: 110, icon: "browser", t: "This dashboard", s: "reads after Google sign-in" },
+      ],
+      edges: [["clock", "snap", "runs"], ["clock", "yk", "runs"], ["pinot", "snap", "SQL"], ["yukti", "yk", "API"], ["snap", "json"], ["yk", "json"], ["json", "drive", "merge"], ["drive", "dash", "your token"]],
+      steps: [
+        { n: "clock", e: [], t: "Every night, a robot wakes up", d: "GitHub Actions starts the job at 02:00 IST. If GitHub skips a run, backups fire at 04:45, 07:45 and 10:45. It first checks Drive for any missing days and catches up.", code: "daily-snapshot.yml | drive_sync.py plan" },
+        { n: "snap", e: [0, 2], t: "20 SQL queries to Pinot", d: "For each day: total events, app installs, and for each of the 6 entry points a visit count plus the full logged-in and not-logged-in funnels. Failed queries retry twice.", code: "pinot_queries.build_queries() | pinot_client.run_query()",
+          viz: chipsViz([["2", "overall"], ["× 6", "entry points"], ["3", "queries each"], ["= 20", "per day"]]) },
+        { n: "yk", e: [1, 3], t: "Every conversation from Yukti", d: "Reads all pages of the day for app and web, with test chats hidden, exactly like Yukti's own screen. The last 30 days are re-read daily because repeat rate keeps rising.", code: "pull_yukti.fetch_yukti_day()" },
+        { n: "json", e: [4, 5], t: "One clean JSON per day", d: "Both sources land in one small file for the day. Only counts, no names or phone numbers.", code: "daily_snapshot.snapshot()", viz: jsonViz(ex) },
+        { n: "drive", e: [6], t: "Saved to a private Drive file", d: "The day is merged into astro-data.json in Google Drive. It is written in a temp folder on the runner, never into the code on GitHub.", code: "drive_sync.py push" },
+        { n: "dash", e: [7], t: "Numbers appear on your screen", d: "When you sign in with Google, your browser fetches that Drive file with your own access and adds the days up for any range, platform or entry point you pick.", code: "app.js · loadStore() | aggregateSnaps()" },
+      ] };
+    return `${head("02", "gear", "How it works · 1 of 3", `From the company database <span class="pos">to this screen</span>.`, badge(1, "20", "Pinot queries / day") + badge(2, "02:00", "IST daily run") + badge(3, num(m.all.length), "days stored"))}
+      ${rv(4, flow("pipe", F), "dk-flow-wrap")}`;
+  }
 
-  function sPulse(m) {
+  // ---------------------------------------------------------------- 3 security
+  function sSecure(m) {
+    const F = { w: 1020, h: 600,
+      lanes: [{ x: 0, y: 0, w: 1020, h: 270, t: "Behind the scenes · the job" }, { x: 0, y: 300, w: 1020, h: 300, t: "When someone opens the dashboard" }],
+      nodes: [
+        { id: "gh", x: 20, y: 80, w: 200, h: 110, icon: "key", t: "1 GitHub secret", s: "only a Drive robot key", tone: "ink" },
+        { id: "cfg", x: 275, y: 80, w: 210, h: 110, icon: "lock", t: "astro-config.json", s: "Pinot · Yukti · AI keys, in Drive" },
+        { id: "run", x: 540, y: 80, w: 200, h: 110, icon: "shield", t: "The job runs", s: "keys hidden in logs, temp folder", tone: "teal" },
+        { id: "data", x: 795, y: 80, w: 205, h: 110, icon: "drive", t: "astro-data.json", s: "private Drive file, not public", tone: "amber" },
+        { id: "site", x: 20, y: 405, w: 200, h: 110, icon: "browser", t: "Public page", s: "code only, no numbers" },
+        { id: "sign", x: 275, y: 405, w: 210, h: 110, icon: "users", t: "Google sign-in", s: "approved accounts only", tone: "violet" },
+        { id: "read", x: 540, y: 405, w: 200, h: 110, icon: "eye", t: "Your own access", s: "Drive says yes or no", tone: "teal" },
+        { id: "calc", x: 795, y: 405, w: 205, h: 110, icon: "lock", t: "How it's calculated", s: "a second private file", tone: "amber" },
+      ],
+      edges: [["gh", "cfg"], ["cfg", "run"], ["run", "data"], ["site", "sign"], ["sign", "read"], ["data", "read", "shared?"], ["read", "calc"]],
+      steps: [
+        { n: "gh", e: [], t: "Only one key lives on GitHub", d: "GitHub holds a single secret: a Google service-account key that can open two Drive files. No database password is stored in the code or on GitHub.", code: "secrets.GDRIVE_SA_KEY" },
+        { n: "cfg", e: [0], t: "Database keys stay in Drive", d: "Pinot, Yukti and AI keys sit in astro-config.json, a private Drive file shared only with that robot account. Change a key there and the next run uses it.", code: "drive_sync.py secrets" },
+        { n: "run", e: [1], t: "Keys are masked while it runs", d: "The job loads the keys into memory and GitHub hides their values in every log line. Files are written to a temp folder outside the code, so nothing can be committed.", code: "::add-mask:: | SNAPSHOT_DIR=$RUNNER_TEMP" },
+        { n: "data", e: [2], t: "Only counts are stored", d: "astro-data.json holds daily totals and funnel counts. No chat text, names or phone numbers. The AI keeps only topic counts, never the conversation.", viz: chipsViz([["✓", "counts"], ["✓", "funnels"], ["✕", "chat text"], ["✕", "phone numbers"]]) },
+        { n: "site", e: [], t: "The web page itself is empty", d: "Anyone can load the page, but it contains only code and the login screen. There is no data inside it.", code: "docs/ on GitHub Pages" },
+        { n: "sign", e: [3], t: "Sign in with Google", d: "The Google app is in testing mode, so only accounts the owner adds as test users can even sign in.", code: "Google Auth Platform · Audience" },
+        { n: "read", e: [4, 5], t: "Drive decides, with your own access", d: "The browser asks Drive for the data file using the viewer's own token. If the file isn't shared with that account, Drive refuses and nothing loads.", code: "drive.readonly · viewer token" },
+        { n: "calc", e: [6], t: "The formulas are a separate lock", d: "The queries and logic tab reads another private file, so seeing the numbers doesn't mean seeing how they're built.", code: "METHOD_FILE_ID" },
+      ] };
+    return `${head("03", "shield", "How it works · 2 of 3", `Where the data lives, and <span class="pos">who can see it</span>.`, badge(1, "1", "secret on GitHub") + badge(2, "0", "chat text stored") + badge(3, "2", "private Drive files"))}
+      ${rv(4, flow("sec", F), "dk-flow-wrap")}`;
+  }
+
+  // ---------------------------------------------------------------- 4 AI analyser
+  function sAI(m) {
+    const A = m.A, ai = m.ai, info = aiInfo(ai.model);
+    const F = { w: 1020, h: 600,
+      nodes: [
+        { id: "chats", x: 10, y: 60, w: 180, h: 100, icon: "chat", t: "Yukti chats", s: "today + recent days", tone: "violet" },
+        { id: "job", x: 240, y: 60, w: 190, h: 100, icon: "clock", t: "analyse_job.py", s: `every ${AI_RUN.every}`, tone: "ink" },
+        { id: "trim", x: 480, y: 60, w: 190, h: 100, icon: "code", t: "Prepare each chat", s: "phones & emails masked" },
+        { id: "llm", x: 720, y: 60, w: 290, h: 100, icon: "robot", t: info.provider, s: info.models, tone: "violet" },
+        { id: "labels", x: 720, y: 250, w: 290, h: 100, icon: "file", t: "Labels per chat", s: "topic · issue · mood · language", tone: "amber" },
+        { id: "cache", x: 480, y: 250, w: 190, h: 100, icon: "repeat", t: "Label cache", s: "each chat read once", tone: "teal" },
+        { id: "limit", x: 240, y: 250, w: 190, h: 100, icon: "alert", t: "Limit or failure?", s: "wait, retry, never guess", tone: "red" },
+        { id: "store", x: 480, y: 440, w: 190, h: 100, icon: "drive", t: "Counts to Drive", s: "no chat text saved", tone: "teal" },
+        { id: "dash", x: 720, y: 440, w: 290, h: 100, icon: "spark", t: "Conversation Insights", s: "topics, issues, read-out" },
+      ],
+      edges: [["chats", "job"], ["job", "trim"], ["trim", "llm"], ["llm", "labels", "JSON"], ["labels", "cache"], ["cache", "limit"], ["limit", "job", "retry"], ["cache", "store"], ["store", "dash"]],
+      steps: [
+        { n: "chats", e: [], t: "It starts from the real chats", d: "The job reads the day's conversations from Yukti, the same ones counted on the dashboard.", code: "pull_yukti.fetch_yukti_day(collect=True)" },
+        { n: "job", e: [0], t: `Runs every ${AI_RUN.every}`, d: AI_RUN.schedule, code: "hourly-pulse.yml | drive_sync.py due" },
+        { n: "trim", e: [1], t: "Only the chat text is sent", d: "Each chat goes with Yukti's own summary and its text. Phone numbers and emails are masked first, and no user id or name is sent. The text lives only in the job's memory.", code: "analyser.conversation_record()" },
+        { n: "llm", e: [2], t: `AI reads 10 chats at a time`, d: info.llm, code: "analyser.LLM.json()", viz: chipsViz(info.chips) },
+        { n: "labels", e: [3], t: "Every chat gets labels", d: "A topic (career, marriage, health…), any issue, mood, language, and an estimated gender and age group. Answers must match a fixed list, or they're rejected.", viz: chipsViz([["topic", ""], ["issue", ""], ["mood", ""], ["language", ""], ["gender*", "est."], ["age*", "est."]]) },
+        { n: "cache", e: [4], t: "Nothing is read twice", d: "Labels are cached by a fingerprint of the chat id, so a chat already read is never sent again, even if the job reruns.", code: "label_cache · sha1(id)" },
+        { n: "limit", e: [5, 6], t: "If a limit is hit or a chat fails", d: AI_RUN.retry, code: "label_cache · next run" },
+        { n: "store", e: [7], t: "Only counts are kept", d: "Labels are rolled up into counts per topic, issue and platform for the day. The chat text is thrown away.", code: "analyser.rollup()" },
+        { n: "dash", e: [8], t: "You see the result", d: `Analysed ${ai.done} of the last ${ai.of} days so far${ai.missing.length ? `. Still to fill: ${ai.missing.slice(0, 5).map(shortDate).join(", ")}${ai.missing.length > 5 ? "…" : ""}` : ", nothing missing"}.` },
+      ] };
+    return `${head("04", "robot", "How it works · 3 of 3", `How AI reads <span class="vio">every conversation</span>.`,
+        badge(1, `${ai.done}/${ai.of}`, "days analysed (30)") + badge(2, A && A.total ? num(A.total) : "—", "chats read · 7 days") + badge(3, info.cost, "cost"))}
+      ${rv(4, flow("ai", F), "dk-flow-wrap")}`;
+  }
+
+  // ---------------------------------------------------------------- 5 data: day + trend
+  function sDay(m) {
     const x = m.day, [v, u] = x.conv, p = v != null && u ? 100 * (v - u) / u : null;
+    const wd = WEEKDAY[parseYMD(x.d).getDay()];
     const word = p == null ? "" : Math.abs(p) < 0.5 ? "right on" : `${Math.abs(p).toFixed(0)}% ${p > 0 ? "above" : "below"}`;
     const cls = p == null || Math.abs(p) < 8 ? "" : p > 0 ? "pos" : "neg";
     const max = Math.max(1, ...m.strip.map(s => s.v || 0), u || 0);
-    const bars = m.strip.map((s, i) =>
-      `<div class="dk-col ${s.on ? "on" : s.same ? "same" : ""}" style="--h:${(100 * (s.v || 0) / max).toFixed(1)}%;--j:${i}" data-tip="${longDate(s.d)} · ${fmt(s.v)}"><i><em>${fmt(s.v)}</em></i><small>${parseYMD(s.d).getDate()}</small></div>`).join("");
-    const days = m.strip.map(s => s.d), wd = WEEKDAY[parseYMD(x.d).getDay()];
-    const V = k => PS_VOLUME.find(q => q.key === k), Q = k => PS_QUALITY.find(q => q.key === k);
-    const vit = [
-      ["users", "People", x.users, {}, V("users")], ["phone", "Calls", x.calls, {}, V("calls")], ["chat", "Chats", x.chats, {}, V("chats")],
-      ["repeat", "Came back", x.repeat, { dec: 1, suf: "%", pts: true }, Q("repeat")],
-      ["clock", "Avg call", x.avgcall, { fmt: s => s ? `${Math.floor(s / 60)}<small>m</small> ${Math.round(s % 60)}<small>s</small>` : "—" }, Q("avgcall")],
-      ["download", "On the app", [Q("appshare").get(D(x.d), "all"), mean(x.cdays.map(d => Q("appshare").get(D(d), "all")).filter(q => q != null))], { dec: 0, suf: "%", pts: true }, Q("appshare")],
-    ];
-    const vitals = vit.map(([icn, k, pair, o, met], i) => rv(4 + i, `<div class="dk-vital" data-go="pulse">${ic(icn, "ic-kpi")}<span class="k">${k}</span>
-        <span class="v">${o.fmt ? o.fmt(pair[0]) : num(pair[0], o)}</span>${chg(pair[0], pair[1], o)}
-        <div class="dk-vs">${spark(days.map(d => met.get(D(d), "all")))}</div></div>`)).join("");
-    return `
-      ${head("02", "sun", `Daily Check · ${longDate(x.d)}`, `${num(v)} conversations,<br><span class="${cls}">${word}</span> a usual ${wd}.`,
-        badge(1, p == null ? "—" : `${p >= 0 ? "+" : "−"}${num(Math.abs(p), { dec: 0, suf: "%" })}`, `vs a usual ${wd}`, p == null ? "" : p >= 0 ? "up" : "down")
-        + badge(2, num(u == null ? null : Math.round(u)), "usual for this weekday")
-        + badge(3, num(Math.max(...m.strip.map(s => s.v || 0))), "best of last 14 days"))}
-      <div class="dk-body dk-b-pulse">
-        ${rv(2, `<div class="dk-panel"><div class="dk-strip" data-go="pulse">${u ? `<div class="dk-usual" style="--u:${(100 * u / max).toFixed(1)}"><span>usual ${fmt(Math.round(u))}</span></div>` : ""}${bars}</div><p class="dk-cap">Last 14 days · <b class="sw on"></b> the day · <b class="sw same"></b> same weekday · hover a bar</p></div>`)}
-        <div class="dk-vitals">${vitals}</div>
-      </div>
-      ${rv(10, `<div class="dk-foot"><span class="dk-range">Compared with ${x.cdays.length ? x.cdays.map(shortDate).join(", ") : "no earlier days yet"}</span>${go("pulse")}</div>`)}`;
+    const bars = m.strip.map((s, i) => `<div class="dk-col ${s.on ? "on" : s.same ? "same" : ""}" style="--h:${(100 * (s.v || 0) / max).toFixed(1)}%;--j:${i}" data-tip="${longDate(s.d)} · ${fmt(s.v)}"><i><em>${fmt(s.v)}</em></i><small>${parseYMD(s.d).getDate()}</small></div>`).join("");
+    const T = m.trend, n = T.length, tmax = Math.max(...T.map(q => q.v)) * 1.08, X = i => 100 * i / (n - 1), Y = q => 100 - 100 * q / tmax;
+    const line = T.map((q, i) => `${i ? "L" : "M"}${X(i).toFixed(2)},${Y(q.v).toFixed(2)}`).join(" ");
+    const ma = T.map((q, i) => q.ma == null ? null : [X(i), Y(q.ma)]).filter(Boolean).map((q, i) => `${i ? "L" : "M"}${q[0].toFixed(2)},${q[1].toFixed(2)}`).join(" ");
+    const ch = m.avgPrev ? 100 * (m.avg7 - m.avgPrev) / m.avgPrev : null;
+    const days = m.strip.map(s => s.d), V = k => PS_VOLUME.find(q => q.key === k), Q = k => PS_QUALITY.find(q => q.key === k);
+    const vit = [["users", "People", x.users, {}, V("users")], ["phone", "Calls", x.calls, {}, V("calls")], ["chat", "Chats", x.chats, {}, V("chats")], ["repeat", "Came back", x.repeat, { dec: 1, suf: "%", pts: true }, Q("repeat")]];
+    return `${head("05", "sun", `The numbers · ${longDate(x.d)}`, `${num(v)} conversations, <span class="${cls}">${word}</span> a usual ${wd}.`,
+        badge(1, p == null ? "—" : `${p >= 0 ? "+" : "−"}${Math.abs(p).toFixed(0)}%`, `vs a usual ${wd}`, p == null ? "" : p >= 0 ? "up" : "down")
+        + badge(2, num(m.avg7), "a day, this week") + badge(3, ch == null ? "—" : `${ch >= 0 ? "+" : "−"}${Math.abs(ch).toFixed(0)}%`, "vs the week before", ch == null ? "" : ch >= 0 ? "up" : "down"))}
+      <div class="dk-body g-day">
+        ${rv(4, `<div class="dk-panel" data-go="pulse"><p class="dk-ph">Last 14 days <span class="dk-legend"><b class="sw on"></b> the day · <b class="sw same"></b> same weekday · dashed = usual</span></p><div class="dk-strip">${u ? `<div class="dk-usual" style="--u:${(100 * u / max).toFixed(1)}"><span>usual ${fmt(Math.round(u))}</span></div>` : ""}${bars}</div></div>`)}
+        ${rv(5, `<div class="dk-panel dk-chart" data-go="trends"><p class="dk-ph">Last ${n} days <span class="dk-legend"><b class="sw ln"></b> a day · <b class="sw ma"></b> 7-day average · hover to read</span></p>
+          <div class="dk-plot" data-pts='${esc(JSON.stringify(T.map(q => [shortDate(q.d), q.v, q.ma == null ? null : Math.round(q.ma)])))}' data-max="${tmax}">
+            <div class="dk-hover" hidden><i></i><span></span></div>
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none"><defs><linearGradient id="dkg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--au-red)" stop-opacity=".26"/><stop offset="1" stop-color="var(--au-red)" stop-opacity="0"/></linearGradient></defs>
+              <path class="area" d="${line} L100,100 L0,100 Z"/><path class="ln" d="${line}"/>${ma ? `<path class="ma" d="${ma}"/>` : ""}</svg>
+          </div><div class="dk-axis"><span>${shortDate(T[0].d)}</span><span>${shortDate(T[n - 1].d)}</span></div></div>`)}
+        <div class="dk-vitals">${vit.map(([icn, k, pair, o, met], i) => rv(6 + i, `<div class="dk-vital" data-go="pulse">${ic(icn, "ic-kpi")}<span class="k">${k}</span><span class="v">${num(pair[0], o)}</span>${chg(pair[0], pair[1], o)}<div class="dk-vs">${spark(days.map(d => met.get(D(d), "all")))}</div></div>`)).join("")}</div>
+      </div>`;
   }
 
+  // ---------------------------------------------------------------- 6 data: funnel + entry points
   function sFunnel(m) {
     const f = m.funnel, top = f[0].v || 1;
     const rows = f.map((s, i) => {
-      const w = 26 + 74 * Math.sqrt((s.v || 0) / top);
-      const step = i ? pct(s.v, f[i - 1].v) : null;
-      return `<div class="dk-fn-row rv" style="--i:${i + 4}">
-        <div class="dk-fn-bar" style="--w:${w.toFixed(1)}%;--k:${i}" data-go="ranking"><b>${num(s.v)}</b></div>
-        <div class="dk-fn-l"><b>${s.k}</b><small>${s.hint}</small>${i ? `<em class="dk-fn-drop">−${fmt(Math.max(0, f[i - 1].v - s.v))} dropped here</em>` : ""}</div>
-        <div class="dk-fn-s">${step == null ? "" : `${step.toFixed(step < 10 ? 1 : 0)}%<small>of the step before</small>`}</div>
-      </div>`;
+      const w = 28 + 72 * Math.sqrt((s.v || 0) / top), step = i ? pct(s.v, f[i - 1].v) : null;
+      return `<div class="dk-fn-row rv" style="--i:${i + 4}"><div class="dk-fn-bar" style="--w:${w.toFixed(1)}%;--k:${i}" data-go="ranking"><b>${num(s.v)}</b></div>
+        <div class="dk-fn-l"><b>${s.k}</b><small>${step == null ? s.hint : `${step.toFixed(step < 10 ? 1 : 0)}% of the step before`}</small></div></div>`;
     }).join("");
-    const last = f[f.length - 1].v, oneIn = last ? Math.round(f[0].v / last) : null;
-    const b = m.bestEp, byE = (a, c) => (c.e2e || 0) - (a.e2e || 0), lb = [...m.eps.filter(r => r.entry >= 20).sort(byE), ...m.eps.filter(r => r.entry > 0 && r.entry < 20).sort(byE)];
-    const lmax = Math.max(1, ...lb.map(r => r.e2e || 0));
-    const board = lb.map((r, i) => `<div class="dk-lb-row${i === 0 ? " best" : ""}${r.entry < 20 ? " few" : ""}" data-go="ranking" style="--j:${i}">${ic(EP_ICON[r.ep] || "door", "ic-ep")}<span class="n">${esc(r.title)}<small>${fmt(r.entry)} in · ${fmt(r.done)} done</small></span><div class="tr"><i style="--w:${(100 * (r.e2e || 0) / lmax).toFixed(1)}%"></i></div><b>${r.e2e == null ? "—" : r.e2e.toFixed(1) + "%"}</b></div>`).join("");
-    return `
-      ${head("03", "funnel", `Funnel Ranking · ${m.range}`, oneIn ? `1 in <span class="pos">${num(oneIn)}</span> people who tap in finish a full session.` : "From first tap to a finished session.",
-        badge(1, num(pct(f[2].v, f[0].v), { dec: 0, suf: "%" }), "of entries connect")
-        + badge(2, num(pct(f[3].v, f[2].v), { dec: 0, suf: "%" }), "of connects complete")
-        + badge(3, num(pct(f[3].v, f[0].v), { dec: 1, suf: "%" }), "end to end", "up"))}
-      <div class="dk-body dk-b-funnel">
-        <div class="dk-funnel"><div class="dk-flow" aria-hidden="true">${"<i></i>".repeat(9)}</div>${rows}</div>
-        <div class="dk-col-r">
-          ${rv(9, `<div class="dk-panel dk-lb"><p class="dk-ph">Which entry point converts best <span class="dk-legend">entries → completed · under 20 entries listed last</span></p>${b ? `<div class="dk-lb-top"><span>${ic(EP_ICON[b.ep] || "door", "ic-kpi")}</span><div><b>${esc(b.title)}</b><small>${b.channel} · ${fmt(b.entry)} entries</small></div><em>${num(b.e2e, { dec: 1, suf: "%" })}</em></div>` : ""}${board}</div>`)}
-        </div>
-      </div>
-      ${rv(10, `<div class="dk-foot"><span class="dk-range">All 6 entry points · App + Web · Banner (Story+Listing) over-counts entries</span>${go("ranking")}</div>`)}`;
-  }
-
-  function sTrends(m) {
-    const T = m.trend, n = T.length;
-    if (n < 2) return head("04", "trend", "Day-wise Trends", "Not enough days yet.");
-    const max = Math.max(...T.map(p => p.v)) * 1.08, X = i => 100 * i / (n - 1), Y = v => 100 - 100 * v / max;
-    const line = T.map((p, i) => `${i ? "L" : "M"}${X(i).toFixed(2)},${Y(p.v).toFixed(2)}`).join(" ");
-    const ma = T.map((p, i) => p.ma == null ? null : [X(i), Y(p.ma)]).filter(Boolean).map((q, i) => `${i ? "L" : "M"}${q[0].toFixed(2)},${q[1].toFixed(2)}`).join(" ");
-    const pi = T.indexOf(m.peak), li = n - 1, mid = Math.floor((n - 1) / 2);
-    const ch = m.avgPrev ? 100 * (m.avg7 - m.avgPrev) / m.avgPrev : null;
-    const wmax = Math.max(1, ...m.weekday.map(w => w.v || 0)), best = m.weekday.reduce((a, w) => (!a || (w.v || 0) > (a.v || 0) ? w : a), null);
-    const wbars = m.weekday.map((w, i) => `<div class="dk-wd ${w === best ? "on" : ""}" style="--h:${(100 * (w.v || 0) / wmax).toFixed(1)}%;--j:${i}" data-tip="${w.k} · ${fmt(Math.round(w.v || 0))} avg"><i></i><small>${w.k.slice(0, 2)}</small></div>`).join("");
-    const grid = [0.25, 0.5, 0.75].map(g => `<span class="dk-grid" style="top:${(100 * g).toFixed(0)}%"><em>${fmt(Math.round(max * (1 - g)))}</em></span>`).join("");
-    return `
-      ${head("04", "trend", `Day-wise Trends · last ${n} days`, `${num(m.avg7)} a day this week${ch == null ? "." : `, <span class="${ch >= 0 ? "pos" : "neg"}">${ch >= 0 ? "up" : "down"} ${Math.abs(ch).toFixed(0)}%</span> on the week before.`}`,
-        badge(1, num(m.avg7), "a day, this week") + badge(2, num(m.avgPrev), "a day, week before") + badge(3, num(m.peak.v), `best day · ${shortDate(m.peak.d)}`, "up"))}
-      <div class="dk-body dk-b-trends">
-        ${rv(4, `<div class="dk-panel dk-chart" data-go="trends">
-          <div class="dk-plot" data-pts='${esc(JSON.stringify(T.map(p => [shortDate(p.d), p.v, p.ma == null ? null : Math.round(p.ma)])))}' data-max="${max}">
-            ${grid}
-            <div class="dk-hover" hidden><i></i><span></span></div>
-            <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-              <defs><linearGradient id="dkg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--au-red)" stop-opacity=".28"/><stop offset="1" stop-color="var(--au-red)" stop-opacity="0"/></linearGradient></defs>
-              <path class="area" d="${line} L100,100 L0,100 Z"/><path class="ln" d="${line}"/>${ma ? `<path class="ma" d="${ma}"/>` : ""}
-            </svg>
-            <span class="dk-pt peak" style="left:${X(pi)}%;top:${Y(T[pi].v)}%"><em>Peak ${fmt(T[pi].v)} · ${shortDate(T[pi].d)}</em></span>
-            ${pi !== li ? `<span class="dk-pt last${Math.abs(pi - li) < 5 ? " below" : ""}" style="left:${X(li)}%;top:${Y(T[li].v)}%"><em>${fmt(T[li].v)}</em></span>` : ""}
-          </div>
-          <div class="dk-axis"><span>${shortDate(T[0].d)}</span><span>${shortDate(T[mid].d)}</span><span>${shortDate(T[li].d)}</span></div>
-          <p class="dk-cap"><b class="sw ln"></b> conversations a day · <b class="sw ma"></b> 7-day average · hover to read any day</p>
-        </div>`)}
-        ${rv(5, `<div class="dk-panel dk-week" data-go="trends"><p class="dk-ph">Weekly rhythm</p><p class="dk-week-h">${best ? `<b>${best.k}s</b> are busiest` : ""}</p><div class="dk-wds">${wbars}</div><p class="dk-cap">Average conversations per weekday, last 4 weeks</p></div>`)}
-      </div>
-      ${rv(6, `<div class="dk-foot"><span class="dk-range">Conversations from Yukti, App + Web</span>${go("trends")}</div>`)}`;
-  }
-
-  function sEps(m) {
-    const max = Math.max(1, ...m.eps.map(r => r.entry));
-    const cards = m.eps.map((r, i) => `
-      <div class="dk-ep rv" style="--i:${i + 3}" data-go="ep-deep">
-        <div class="dk-ep-h">${ic(EP_ICON[r.ep] || "door", "ic-ep")}<b>${esc(r.title)}</b><span class="ch-dot ${r.channel}">${r.channel}</span></div>
-        <div class="dk-ep-mid"><div><span class="dk-ep-v">${num(r.entry)}</span><small>entries${r.warn ? " · over-counts" : ""}</small></div><div class="dk-ep-sp">${spark(r.daily)}</div></div>
-        <div class="dk-ep-bar"><i style="--w:${(100 * r.entry / max).toFixed(1)}%"></i></div>
-        <div class="dk-ep-s"><span><b>${fmt(r.calls)}</b> calls</span><span><b>${fmt(r.chats)}</b> chats</span><span><b>${r.e2e == null ? "—" : r.e2e.toFixed(1) + "%"}</b> end to end</span></div>
-      </div>`).join("");
+    const byE = (a, c) => (c.e2e || 0) - (a.e2e || 0), lb = [...m.eps.filter(r => r.entry >= 20).sort(byE), ...m.eps.filter(r => r.entry > 0 && r.entry < 20).sort(byE)];
+    const emax = Math.max(1, ...m.eps.map(r => r.entry)), lmax = Math.max(1, ...lb.map(r => r.e2e || 0));
+    const board = lb.map((r, i) => `<div class="dk-lb-row${r.entry < 20 ? " few" : ""}" data-go="ep-deep" style="--j:${i}">${ic(EP_ICON[r.ep] || "door", "ic-ep")}<span class="n">${esc(r.title)} <i class="ch-dot ${r.channel}">${r.channel}</i></span>
+      <div class="tr in"><i style="--w:${(100 * r.entry / emax).toFixed(1)}%"></i></div><b class="c1">${fmt(r.entry)}</b><div class="tr"><i style="--w:${(100 * (r.e2e || 0) / lmax).toFixed(1)}%"></i></div><b>${r.e2e == null ? "—" : r.e2e.toFixed(1) + "%"}</b></div>`).join("");
     const tot = m.app7 + m.web7, appP = pct(m.app7, tot) || 0, callP = pct(m.calls7, m.calls7 + m.chats7) || 0;
-    const top = m.eps[0];
-    return `
-      ${head("05", "door", `Entry Points · ${m.range}`, top ? `<span class="pos">${esc(top.title)}</span> brings the most people in.` : "Where people come in from.",
-        rv(1, `<div class="dk-badge dk-badge-d" data-go="overview">${donut([{ v: appP, c: "var(--accent)" }, { v: 100 - appP, c: "var(--warn)" }], `${appP.toFixed(0)}%`, "on app")}<span><i class="sw" style="background:var(--accent)"></i> App ${fmt(m.app7)}<br><i class="sw" style="background:var(--warn)"></i> Web ${fmt(m.web7)}</span></div>`)
-        + rv(2, `<div class="dk-badge dk-badge-d" data-go="overview">${donut([{ v: callP, c: "var(--au-red)" }, { v: 100 - callP, c: "#6B4EFF" }], `${callP.toFixed(0)}%`, "calls")}<span><i class="sw" style="background:var(--au-red)"></i> Calls ${fmt(m.calls7)}<br><i class="sw" style="background:#6B4EFF"></i> Chats ${fmt(m.chats7)}</span></div>`))}
-      <div class="dk-body dk-eps">${cards}</div>
-      ${rv(10, `<div class="dk-foot"><span class="dk-range">Entries and connects from Pinot · line = daily entries, last 14 days · mix from Yukti</span>${go("ep-deep")}</div>`)}`;
+    const last = f[f.length - 1].v, oneIn = last ? Math.round(f[0].v / last) : null;
+    return `${head("06", "funnel", `The numbers · ${m.range}`, oneIn ? `1 in <span class="pos">${num(oneIn)}</span> people who tap in finish a full session.` : "From first tap to a finished session.",
+        rv(1, `<div class="dk-badge dk-badge-d" data-go="overview">${donut([{ v: appP, c: "var(--accent)" }, { v: 100 - appP, c: "var(--warn)" }], `${appP.toFixed(0)}%`, "on app")}<span class="bk">App ${fmt(m.app7)}<br>Web ${fmt(m.web7)}</span></div>`)
+        + rv(2, `<div class="dk-badge dk-badge-d" data-go="overview">${donut([{ v: callP, c: "var(--au-red)" }, { v: 100 - callP, c: "#6B4EFF" }], `${callP.toFixed(0)}%`, "calls")}<span class="bk">Calls ${fmt(m.calls7)}<br>Chats ${fmt(m.chats7)}</span></div>`))}
+      <div class="dk-body g-fun">
+        <div class="dk-panel dk-funnel"><p class="dk-ph">The funnel · all entry points</p><div class="dk-flow" aria-hidden="true">${"<i></i>".repeat(9)}</div>${rows}</div>
+        ${rv(8, `<div class="dk-panel dk-lb"><p class="dk-ph">Entry points <span class="dk-legend">entries · end to end (entries → completed) · under 20 entries listed last</span></p>${board}</div>`)}
+      </div>`;
   }
 
-  function sInsight(m) {
-    const A = m.A;
-    if (!A || !A.total) return `${head("06", "spark", `Conversation Insights · ${m.range}`, "What people ask, read by AI every 4 hours.")}
-      <div class="dk-body">${rv(2, `<div class="dk-empty" data-go="analyser">${ic("spark", "ic-big")}<p>The AI reading of these days hasn't landed yet.<br>Open the tab to see the latest.</p></div>`)}</div>
-      ${rv(3, `<div class="dk-foot"><span class="dk-range"></span>${go("analyser")}</div>`)}`;
-    const top = A.ranked.slice(0, 8), tmax = top.length ? top[0][1].n : 1;
-    const bars = top.map(([k, t], i) => `<div class="dk-tp rv" style="--i:${i + 4}" data-go="analyser"><span class="n">${esc(A.tl(k))}</span><div class="tr"><i style="--w:${(100 * t.n / tmax).toFixed(1)}%"><em class="c" style="--c:${(100 * t.calls / (t.n || 1)).toFixed(0)}%"></em></i></div><span class="p">${pct(t.n, A.real).toFixed(0)}%</span><em class="dk-tp-n">${fmt(t.n)} · ${pct(t.calls, t.n).toFixed(0)}% calls</em></div>`).join("");
-    const ring = (i, k, v, col, sub) => rv(i, `<div class="dk-ring-card" data-go="analyser">
-      <svg viewBox="0 0 42 42"><circle class="bg" cx="21" cy="21" r="16"/><circle class="fg" cx="21" cy="21" r="16" style="--p:${(v || 0).toFixed(1)};stroke:${col}"/></svg>
-      <div><span class="v">${num(v, { dec: 0, suf: "%" })}</span><span class="k">${k}</span><small>${sub}</small></div></div>`);
-    const iss = A.issues.slice(0, 4), imax = iss.length ? iss[0][1] : 1;
-    const issues = iss.length ? rv(13, `<div class="dk-panel dk-iss"><p class="dk-ph">What goes wrong most</p>${iss.map(([k, n], j) => `<div class="dk-is" style="--j:${j}"><span>${esc(A.il(k))}</span><div class="tr"><i style="--w:${(100 * n / imax).toFixed(0)}%"></i></div><b>${pct(n, A.real).toFixed(0)}%</b></div>`).join("")}</div>`) : "";
-    const t0 = top[0], tc = A.type.call.n, tt = A.type.chat.n;
-    return `${head("06", "spark", `Conversation Insights · ${m.range}`, t0 ? `Most asked: <span class="vio">${esc(A.tl(t0[0]))}</span>, ${pct(t0[1].n, A.real).toFixed(0)}% of real questions.` : "What people ask.",
-        badge(1, num(A.total), "conversations read") + badge(2, num(A.ranked.length), "topics found") + badge(3, `${A.daysWith}/${m.wk.length}`, "days analysed"))}
-      <div class="dk-body dk-b-insight">
-        ${rv(4, `<div class="dk-panel dk-topics"><p class="dk-ph">Top questions <span class="dk-legend"><i class="sw" style="background:#6B4EFF"></i> share · <i class="sw" style="background:#3B2A99"></i> part that were calls</span></p>${bars}</div>`)}
-        <div class="dk-col-r">
-          <div class="dk-rings">
-            ${ring(10, "had a real question", pct(A.real, A.total), "#6B4EFF", `${fmt(A.real)} of ${fmt(A.total)} read`)}
-            ${ring(11, "hit a problem", pct(A.withIssue, A.real), "#B45309", "AI read of the chat")}
-            ${ring(12, "left unhappy", pct(A.neg, A.real), "#C8102E", "AI read of the chat")}
-          </div>
-          ${issues}
-        </div>
-      </div>
-      ${rv(14, `<div class="dk-foot"><span class="dk-range">Read by free AI models · ${fmt(tc)} calls, ${fmt(tt)} chats with a real question</span>${go("analyser")}</div>`)}`;
-  }
-
-  function sMap(m) {
-    const A = m.A, t0 = A && A.ranked[0];
-    const ch = m.avgPrev ? 100 * (m.avg7 - m.avgPrev) / m.avgPrev : null;
-    const fn = m.funnel, e2e = pct(fn[fn.length - 1].v, fn[0].v);
-    const tiles = [
-      ["pulse", "sun", "Is today normal?", m.day.conv[0] != null ? `${fmt(m.day.conv[0])} on ${shortDate(m.day.d)}` : ""],
-      ["overview", "users", "Totals, astrologers, call length", `${fmt(m.conv7)} in 7 days`],
-      ["ranking", "funnel", "Every funnel step, by entry point", e2e == null ? "" : `${e2e.toFixed(1)}% end to end`],
-      ["trends", "trend", "Day by day, with 7-day averages", ch == null ? "" : `${ch >= 0 ? "+" : "−"}${Math.abs(ch).toFixed(0)}% week on week`],
-      ["ep-deep", "door", "Calls vs chats per entry point", `${m.eps.length} entry points`],
-      ["analyser", "spark", "Topics, issues, who is asking", t0 ? `Top: ${A.tl(t0[0])}` : "AI read-out"],
-      ["method", "lock", "Queries and logic (private)", "Shared accounts only"],
-    ];
-    return `
-      ${head("07", "compass", "Explore the dashboard", `Seven views. <span class="pos">One source of truth.</span>`,
-        badge(1, num(m.convAll), "conversations so far") + badge(2, num(m.all.length), "days of data") + badge(3, "4h", "AI read refresh"))}
-      <div class="dk-body dk-map">${tiles.map((t, i) => `<button type="button" class="dk-tile rv" style="--i:${i + 4}" data-go="${t[0]}">
-        <span class="dk-tile-ic">${ic(t[1])}</span><b>${esc(TAB_NAME[t[0]])}</b><small>${esc(t[2])}</small><em>${esc(t[3])}</em><span class="dk-tile-bg">${ic(t[1])}</span></button>`).join("")}
-        <button type="button" class="dk-tile dk-tile-again rv" style="--i:11" data-act="first"><span class="dk-tile-ic">${ic("repeat")}</span><b>Start again</b><small>Back to slide 1</small><em>Press Home</em></button>
-      </div>
-      ${rv(12, `<div class="dk-foot center"><button type="button" class="dk-enter" data-go="pulse">Enter the dashboard <span class="dk-chev"><i></i><i></i><i></i></span></button></div>`)}`;
+  // ---------------------------------------------------------------- 7 data: conversations + hand-off
+  function sAsk(m) {
+    const A = m.A, tabs = [["pulse", "sun"], ["overview", "users"], ["ranking", "funnel"], ["trends", "trend"], ["ep-deep", "door"], ["analyser", "spark"], ["method", "lock"]];
+    const tiles = `<div class="dk-tabs">${tabs.map((t, i) => `<button type="button" class="dk-tab rv" style="--i:${i + 8}" data-go="${t[0]}">${ic(t[1])}<b>${esc(TAB_NAME[t[0]])}</b><span class="dk-arrow">→</span></button>`).join("")}</div>`;
+    let left;
+    if (!A || !A.total) left = rv(4, `<div class="dk-panel dk-empty" data-go="analyser">${ic("spark", "ic-big")}<p>The AI reading of these days hasn't landed yet.</p></div>`);
+    else {
+      const top = A.ranked.slice(0, 8), tmax = top.length ? top[0][1].n : 1;
+      const bars = top.map(([k, t], i) => `<div class="dk-tp rv" style="--i:${i + 4}" data-go="analyser"><span class="n">${esc(A.tl(k))}</span><div class="tr"><i style="--w:${(100 * t.n / tmax).toFixed(1)}%"></i></div><span class="p">${pct(t.n, A.real).toFixed(0)}%</span><em class="dk-tp-n">${fmt(t.n)} chats</em></div>`).join("");
+      const ring = (k, v, col) => `<div class="dk-ring-card" data-go="analyser"><svg viewBox="0 0 42 42"><circle class="bg" cx="21" cy="21" r="16"/><circle class="fg" cx="21" cy="21" r="16" style="--p:${(v || 0).toFixed(1)};stroke:${col}"/></svg><div><span class="v">${num(v, { suf: "%" })}</span><span class="k">${k}</span></div></div>`;
+      left = `<div class="dk-panel dk-topics"><p class="dk-ph">What people ask · last 7 days <span class="dk-legend">${fmt(A.real)} chats with a real question</span></p>${bars}</div>
+        ${rv(5, `<div class="dk-rings">${ring("had a real question", pct(A.real, A.total), "#6B4EFF")}${ring("hit a problem", pct(A.withIssue, A.real), "#B45309")}${ring("left unhappy", pct(A.neg, A.real), "#C8102E")}</div>`)}`;
+    }
+    const t0 = A && A.ranked[0];
+    return `${head("07", "compass", "The numbers · and over to the dashboard", t0 ? `Most asked: <span class="vio">${esc(A.tl(t0[0]))}</span>. Now, the live dashboard.` : "Now, the live dashboard.")}
+      <div class="dk-body g-ask">
+        <div class="dk-ask-l">${left}</div>
+        <div class="dk-ask-r">${rv(7, `<p class="dk-ph">Jump straight to a view</p>`)}${tiles}${rv(15, `<button type="button" class="dk-enter" data-go="pulse">Enter the dashboard <span class="dk-chev"><i></i><i></i><i></i></span></button>`)}</div>
+      </div>`;
   }
 
 
-  const RENDER = { cover: sCover, pulse: sPulse, funnel: sFunnel, trends: sTrends, eps: sEps, insight: sInsight, map: sMap };
+
+  const RENDER = { cover: sCover, pipe: sPipe, secure: sSecure, ai: sAI, day: sDay, funnel: sFunnel, ask: sAsk };
+
+  // ---------------------------------------------------------------- canvas: one layout, any screen
+  // Slides are laid out on a 1600px-wide canvas whose height follows the screen's shape
+  // (740-1000px), then scaled to fit. On phones the canvas is 760px wide and scrolls.
+  const DW = 1600, NW = 760;
+  let narrow = false;
+  function fit() {
+    const stage = $("deck-stage"), cv = $("deck-canvas"); if (!stage || !cv) return;
+    const W = stage.clientWidth, H = stage.clientHeight; if (!W || !H) return;
+    narrow = W < 720;
+    $("deck").classList.toggle("dk-narrow", narrow);
+    if (narrow) {
+      const k = W / NW;
+      cv.style.width = `${NW}px`;
+      const act = cv.querySelector(".dk-slide.active");
+      const ch = act ? act.scrollHeight : H / k;
+      cv.style.height = `${ch}px`;
+      cv.style.transform = `scale(${k})`; cv.style.left = "0px"; cv.style.top = "0px";
+      $("deck-sizer").style.height = `${ch * k}px`;
+    } else {
+      const ch = Math.round(Math.max(740, Math.min(1000, DW * H / W)));
+      const k = Math.min(W / DW, H / ch);
+      cv.style.width = `${DW}px`; cv.style.height = `${ch}px`;
+      cv.style.transform = `scale(${k})`;
+      cv.style.left = `${(W - DW * k) / 2}px`; cv.style.top = `${(H - ch * k) / 2}px`;
+      $("deck-sizer").style.height = "0px";
+    }
+    Object.keys(FLOWS).forEach(layoutFlow);
+  }
 
   // ---------------------------------------------------------------- build + nav
   function build(force) {
@@ -367,10 +519,11 @@ const Deck = (() => {
     builtFor = key;
     let m;
     try { m = model(); } catch (e) { console.error("deck", e); return; }
-    $("deck-stage").innerHTML = SLIDES.map((s, i) => {
+    const slides = SLIDES.map((s, i) => {
       let html; try { html = RENDER[s.key](m); } catch (e) { console.error("deck slide", s.key, e); html = `<h2 class="dk-h">${esc(s.label)}</h2>`; }
       return `<article class="dk-slide dk-s-${s.key}" data-i="${i}" aria-roledescription="slide" aria-label="${i + 1} of ${SLIDES.length}: ${esc(s.label)}">${html}</article>`;
     }).join("");
+    $("deck-stage").innerHTML = `<div class="dk-sizer" id="deck-sizer"></div><div class="dk-canvas" id="deck-canvas">${slides}</div>`;
     $("deck-dots").innerHTML = SLIDES.map((s, i) => `<button type="button" class="dk-dot" data-i="${i}" title="${i + 1}. ${esc(s.label)}"><span>${i + 1}</span><em>${esc(s.label)}</em></button>`).join("");
     stars();
     wire();
@@ -404,10 +557,14 @@ const Deck = (() => {
     });
   }
 
-  function show(i, quiet) {
+  const flowOf = i => { const s = document.querySelector(`.dk-slide[data-i="${i}"] [data-flow-root]`); return s ? s.dataset.flowRoot : null; };
+  function stopPlay() { if (playT) { clearInterval(playT); playT = null; } document.querySelectorAll(".fl-play").forEach(b => { b.textContent = "▶ Play"; b.dataset.playing = ""; }); }
+
+  function show(i, quiet, atEnd) {
     const n = SLIDES.length;
     i = Math.max(0, Math.min(n - 1, i));
     const dir = i >= cur ? "fwd" : "back";
+    if (i !== cur) stopPlay();
     cur = i;
     document.querySelectorAll(".dk-slide").forEach(s => {
       const on = Number(s.dataset.i) === i;
@@ -416,6 +573,10 @@ const Deck = (() => {
       s.setAttribute("aria-hidden", on ? "false" : "true");
       if (on) { s.dataset.dir = dir; s.scrollTop = 0; countUp(s); }
     });
+    fit();
+    const f = flowOf(i);
+    $("deck").classList.toggle("flow-on", !!f);
+    if (f) setStep(f, atEnd ? FLOWS[f].steps.length - 1 : 0);
     document.querySelectorAll(".dk-dot").forEach(d => d.classList.toggle("on", Number(d.dataset.i) === i));
     $("deck-prev").disabled = i === 0;
     const last = i === n - 1;
@@ -426,10 +587,20 @@ const Deck = (() => {
     try { sessionStorage.setItem("astro_deck_slide", String(i)); } catch {}
     if (!quiet) $("deck").focus({ preventScroll: true });
   }
-  const next = () => cur === SLIDES.length - 1 ? toDashboard("pulse") : show(cur + 1);
-  const prev = () => show(cur - 1);
+  // → first walks through the steps of a flowchart, then moves to the next slide.
+  function next() {
+    const f = flowOf(cur);
+    if (f && (flowState[f] || 0) < FLOWS[f].steps.length - 1) { stopPlay(); setStep(f, (flowState[f] || 0) + 1); return; }
+    return cur === SLIDES.length - 1 ? toDashboard("pulse") : show(cur + 1);
+  }
+  function prev() {
+    const f = flowOf(cur);
+    if (f && (flowState[f] || 0) > 0) { stopPlay(); setStep(f, flowState[f] - 1); return; }
+    show(cur - 1, false, true);
+  }
 
   function toDashboard(tab) {
+    stopPlay();
     switchTab(tab || "pulse");
     window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
   }
@@ -449,6 +620,7 @@ const Deck = (() => {
     const on = isFs();
     document.body.classList.toggle("is-fs", on);
     const b = $("deck-fs"); if (b) b.innerHTML = on ? "⤡ Exit full screen" : "⤢ Full screen";
+    requestAnimationFrame(fit);
   }
 
   function wire() {
@@ -460,14 +632,18 @@ const Deck = (() => {
     $("deck-fs").addEventListener("click", toggleFs);
     $("deck-return").addEventListener("click", () => open());
     $("deck-dots").addEventListener("click", e => { const b = e.target.closest(".dk-dot"); if (b) show(Number(b.dataset.i)); });
-    // Any element with data-go (links, cards, charts) jumps to that tab.
     document.getElementById("deck").addEventListener("click", e => {
+      const pl = e.target.closest(".fl-play"); if (pl) { play(pl.dataset.flow, pl); return; }
+      const st = e.target.closest(".fl-node,.fl-dot");
+      if (st) { const k = Number(st.dataset.step); if (k >= 0) { stopPlay(); setStep(st.dataset.flow, k); } return; }
       if (e.target.closest("[data-act='next']")) { next(); return; }
       if (e.target.closest("[data-act='first']")) { show(0); return; }
       const g = e.target.closest("[data-go]"); if (g && g.dataset.go) toDashboard(g.dataset.go);
     });
     document.addEventListener("fullscreenchange", syncFs);
     document.addEventListener("webkitfullscreenchange", syncFs);
+    if (window.ResizeObserver) new ResizeObserver(() => fit()).observe($("deck-stage"));
+    else window.addEventListener("resize", fit);
     document.addEventListener("keydown", e => {
       if (e.target.closest && e.target.closest("input,select,textarea")) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -496,12 +672,11 @@ const Deck = (() => {
       hv.classList.toggle("flip", k > pts.length * 0.7);
       hv.querySelector("span").innerHTML = `<b>${fmt(v)}</b> ${esc(d)}${ma == null ? "" : `<small>7-day avg ${fmt(ma)}</small>`}`;
     });
-    $("deck-stage").addEventListener("mouseleave", () => document.querySelectorAll(".dk-hover").forEach(h => h.hidden = true), true);
     $("deck-stage").addEventListener("mouseout", e => { const p = e.target.closest(".dk-plot"); if (p && !p.contains(e.relatedTarget)) p.querySelector(".dk-hover").hidden = true; });
-    // Mouse wheel / trackpad: one slide per gesture.
+    // Mouse wheel / trackpad: one step or slide per gesture (phones scroll normally).
     $("deck-stage").addEventListener("wheel", e => {
-      const s = e.target.closest(".dk-slide");
-      if (s && s.scrollHeight > s.clientHeight + 4) return;   // let a tall slide scroll on small screens
+      if (narrow) return;
+      if (e.target.closest(".fl-detail")) return;
       if (Math.abs(e.deltaY) < 24 && Math.abs(e.deltaX) < 24) return;
       e.preventDefault();
       const now = Date.now(); if (now - wheelLock < 750) return; wheelLock = now;
@@ -517,5 +692,5 @@ const Deck = (() => {
     }, { passive: true });
   }
 
-  return { build, show, open, toDashboard, onTab: tab => { document.body.classList.toggle("deck-on", tab === "deck"); if (tab === "deck") show(cur, true); } };
+  return { build, show, open, toDashboard, onTab: tab => { document.body.classList.toggle("deck-on", tab === "deck"); if (tab === "deck") show(cur, true); else stopPlay(); } };
 })();
