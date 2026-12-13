@@ -29,6 +29,7 @@ from pull_yukti import fetch_yukti_day  # noqa: E402
 
 RUN_MINUTES = float(os.environ.get("ANALYSE_RUN_MINUTES", "40"))
 BACKFILL_DAYS = int(os.environ.get("BACKFILL_DAYS", "45"))
+RELABEL = os.environ.get("RELABEL_OTHER_MODELS", "true").lower() != "false"
 HOURLY_KEEP_DAYS = 70
 
 
@@ -138,8 +139,14 @@ def main():
         live = store.get("live") or {}
         caches = store.get("label_cache") or {}
         if live.get("date") and live.get("date") != today and live.get("cache"):
-            caches.setdefault(live["date"], {}).update(live["cache"])   # yesterday's live labels carry over
-        cache = live.get("cache", {}) if live.get("date") == today else {}
+            carry = caches.setdefault(live["date"], {})   # yesterday's live labels carry over
+            if carry.get("_models", live.get("models")) == live.get("models"):
+                carry.update(live["cache"])
+                carry["_models"] = live.get("models")
+        same_models = live.get("models") == analyser.LLM_MODELS
+        if not same_models:
+            print(f"Model changed to {analyser.LLM_MODELS}: today is re-read by the new model")
+        cache = live.get("cache", {}) if live.get("date") == today and same_models else {}
         labels = label_with_cache(recs, cache, deadline)
         block = analyser.rollup(recs, labels)
         block.update({"model": analyser.model_name(), "labels": analyser.labels_meta()})
@@ -147,7 +154,7 @@ def main():
         age_h = (now - dt.datetime.fromisoformat(live["digest_at"])).total_seconds() / 3600 \
             if live.get("date") == today and live.get("digest_at") else 99
         read = block["total"] - block["untagged"]   # refresh the read-out as more chats get read, not as the day grows
-        if old.get("digest") and read < old.get("digest_total", 0) * 1.15 and age_h < 3:
+        if same_models and old.get("digest") and read < old.get("digest_total", 0) * 1.15 and age_h < 3:
             block["digest"], block["digest_total"], digest_at = old["digest"], old["digest_total"], live["digest_at"]
         else:
             try:
@@ -157,14 +164,22 @@ def main():
             block["digest_total"], digest_at = read, now.isoformat()
         changes["live"] = {"date": today, "updated_at": now.isoformat(), "digest_at": digest_at,
                            "yukti": {k: y.get(k) for k in ("stats", "totals", "avg_duration")},
-                           "analysis": block, "cache": cache}
+                           "analysis": block, "cache": cache, "models": analyser.LLM_MODELS}
 
         # --- 3. back-fill older days, newest first ---
         done = {}
         more_work = False
         first = max(drive_sync.FIRST_DATE, (now.date() - dt.timedelta(days=BACKFILL_DAYS)).isoformat())
-        pending = sorted((d for d, snap in (store.get("dates") or {}).items()
-                          if d >= first and (not snap.get("analysis") or (snap["analysis"].get("total") and not snap["analysis"].get("digest")))),
+        def needs_work(snap):
+            a = snap.get("analysis")
+            if not a:
+                return True
+            if a.get("total") and not a.get("digest"):
+                return True
+            # days read by an older model are read again by the current one, so every day in
+            # range is labelled the same way (old numbers stay on show until the new ones are done)
+            return RELABEL and a.get("model") not in analyser.LLM_MODELS
+        pending = sorted((d for d, snap in (store.get("dates") or {}).items() if d >= first and needs_work(snap)),
                          reverse=True)
         for d in pending:
             if time.time() > deadline:
@@ -176,6 +191,9 @@ def main():
             yd = fetch_yukti_day(d, collect=True)
             drecs = yd.pop("_convs", [])
             dcache = caches.setdefault(d, {})
+            if dcache.get("_models") != analyser.LLM_MODELS:   # labels from another model: start the day afresh
+                dcache.clear()
+                dcache["_models"] = analyser.LLM_MODELS
             dlabels = label_with_cache(drecs, dcache, deadline)
             if day_complete(drecs, dlabels, dcache):
                 done[d] = analyser.finish_day(drecs, dlabels, d)
@@ -208,7 +226,9 @@ def main():
         range_digests(fresh, deadline + 300)
     fresh["pulse_updated_at"] = now.isoformat()
     drive_sync.upload(s, file_id, json.dumps(fresh, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
-    print(f"Saved. {analyser._llm.calls if analyser._llm else 0} model calls in {int(time.time() - t0)}s")
+    L = analyser._llm
+    print(f"Saved. {L.calls if L else 0} model calls, {L.tokens_in if L else 0} input + {L.tokens_out if L else 0} "
+          f"output tokens in {int(time.time() - t0)}s")
 
 
 if __name__ == "__main__":

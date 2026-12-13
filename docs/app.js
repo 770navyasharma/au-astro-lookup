@@ -1067,11 +1067,11 @@ async function runAnalyser(animate) {
     if (covEl) {
       covEl.hidden = doneInRange === inRange && !done.some(b => b.live);
       covEl.innerHTML = `<b>${coverage}.</b> ${done.length ? `Results below come only from: ${escapeHtml(doneTxt)}.` : ""}` +
-        (doneInRange < inRange ? ` The other days are still being read by the free AI model, newest first, a few each run (every 2 hours). Numbers will change as they fill in.` : "");
+        (doneInRange < inRange ? ` The other days are still being read by the AI model, newest first (every 2 hours). Numbers will change as they fill in.` : "");
     }
     if (!A.total) {
       reveal.forEach(el => el.classList.remove("pending"));
-      setStatus("stale", "No analysed conversations for this range yet", "Runs every 2 hours once LLM_API_KEY (free Groq key) is in astro-config.json");
+      setStatus("stale", "No analysed conversations for this range yet", "Runs every 2 hours once LLM_API_KEY (Gemini API key) is in astro-config.json");
       document.getElementById("an-readout-body").innerHTML = `<div class="an-empty">Nothing to read out yet.</div>`;
       document.getElementById("an-readout-badge").textContent = "";
       document.getElementById("an-readout-sub").textContent = "";
