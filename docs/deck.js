@@ -166,14 +166,14 @@ const Deck = (() => {
     const used = String(model || "").split(",")[0].trim();
     return {
       provider: "Groq API · free tier", models: GROQ_MODELS.map(x => x.split("/")[1]).join(" → "), cost: "₹0", used,
-      llm: `The job sends 10 prepared chats in one request to ${GROQ_MODELS[0]} on Groq's free tier, which keeps no inference data. When a model reaches its free daily limit, the next one takes over: ${GROQ_MODELS.slice(1).join(", then ")}. The answer must be strict JSON from a fixed list of labels.${used ? ` Latest day labelled by ${used}.` : ""}`,
-      chips: [["3", "free models, in order"], ["10", "chats per request"], ["₹0", "cost"]],
+      llm: `The job sends 10 conversations in one request to ${GROQ_MODELS[0]} on Groq's free tier, which keeps no inference data. When a model reaches its free daily limit, the next one takes over: ${GROQ_MODELS.slice(1).join(", then ")}. The answer must be strict JSON from a fixed list of labels.${used ? ` Latest day labelled by ${used}.` : ""}`,
+      chips: [["3", "free models, in order"], ["10", "conversations per request"], ["₹0", "cost"]],
     };
   }
   const AI_RUN = {
     every: "2 hours",
     schedule: "An \"Analyser timer\" on GitHub Actions starts the job every 2 hours; GitHub's own schedule is only a backup. If a run's 40 minutes end with older days still missing, the next run starts straight away.",
-    retry: "If the model says \"too many requests\", the job waits and tries again. If a model's free daily limit is used up, the next model takes over. If all three are used up or Groq is down, it stops and the next run carries on from there. A chat the model can't read after 3 tries shows as \"could not be analysed\" and is never guessed into a topic. A day counts as done only when all its chats are handled.",
+    retry: "If the model says \"too many requests\", the job waits and tries again. If a model's free daily limit is used up, the next model takes over. If all three are used up or Groq is down, it stops and the next run carries on from there. A conversation the model can't read after 3 tries shows as \"could not be analysed\" and is never guessed into a topic. A day counts as done only when all its conversations are handled.",
   };
 
   // ---------------------------------------------------------------- slides
@@ -325,7 +325,7 @@ const Deck = (() => {
         { id: "yukti", x: 11, y: 420, w: 200, h: 110, icon: "chat", t: "Yukti API", s: "every call & chat", tone: "violet" },
         { id: "clock", x: 252, y: 245, w: 200, h: 110, icon: "clock", t: "Scheduler", s: "02:00 IST + 3 backups", tone: "ink" },
         { id: "snap", x: 252, y: 70, w: 200, h: 110, icon: "code", t: "daily_snapshot.py", s: "20 queries / day" },
-        { id: "yk", x: 252, y: 420, w: 200, h: 110, icon: "code", t: "pull_yukti.py", s: "all pages, no test chats" },
+        { id: "yk", x: 252, y: 420, w: 200, h: 110, icon: "code", t: "pull_yukti.py", s: "all pages, test ones left out" },
         { id: "json", x: 518, y: 245, w: 200, h: 110, icon: "file", t: "Day JSON", s: "one file per day", tone: "amber" },
         { id: "drive", x: 762, y: 70, w: 244, h: 110, icon: "drive", t: "Google Drive", s: "astro-data.json · private", tone: "teal" },
         { id: "dash", x: 762, y: 420, w: 244, h: 110, icon: "browser", t: "This dashboard", s: "reads after Google sign-in" },
@@ -335,7 +335,7 @@ const Deck = (() => {
         { n: "clock", e: [], t: "Every night, a robot wakes up", d: "GitHub Actions starts the job at 02:00 IST. If GitHub skips a run, backups fire at 04:45, 07:45 and 10:45. It first checks Drive for any missing days and catches up.", code: "daily-snapshot.yml | drive_sync.py plan" },
         { n: "snap", e: [0, 2], t: "20 SQL queries to Pinot", d: "For each day: total events, app installs, and for each of the 6 entry points a visit count plus the full logged-in and not-logged-in funnels. Failed queries retry twice.", code: "pinot_queries.build_queries() | pinot_client.run_query()",
           viz: chipsViz([["2", "overall"], ["× 6", "entry points"], ["3", "queries each"], ["= 20", "per day"]]) },
-        { n: "yk", e: [1, 3], t: "Every conversation from Yukti", d: "Reads all pages of the day for app and web, with test chats hidden, exactly like Yukti's own screen. The last 30 days are re-read daily because repeat rate keeps rising.", code: "pull_yukti.fetch_yukti_day()" },
+        { n: "yk", e: [1, 3], t: "Every conversation from Yukti", d: "Reads all pages of the day for app and web, with test conversations hidden, exactly like Yukti's own screen. The last 30 days are re-read daily because repeat rate keeps rising.", code: "pull_yukti.fetch_yukti_day()" },
         { n: "json", e: [4, 5], t: "One clean JSON per day", d: "Both sources land in one small file for the day. Only counts, no names or phone numbers.", code: "daily_snapshot.snapshot()", viz: jsonViz(ex) },
         { n: "drive", e: [6], t: "Saved to a private Drive file", d: "The day is merged into astro-data.json in Google Drive. It is written in a temp folder on the runner, never into the code on GitHub.", code: "drive_sync.py push" },
         { n: "dash", e: [7], t: "Numbers appear on your screen", d: "When you sign in with Google, your browser fetches that Drive file with your own access and adds the days up for any range, platform or entry point you pick.", code: "app.js · loadStore() | aggregateSnaps()" },
@@ -363,13 +363,13 @@ const Deck = (() => {
         { n: "gh", e: [], t: "Only one key lives on GitHub", d: "GitHub holds a single secret: a Google service-account key that can open two Drive files. No database password is stored in the code or on GitHub.", code: "secrets.GDRIVE_SA_KEY" },
         { n: "cfg", e: [0], t: "Database keys stay in Drive", d: "Pinot, Yukti and AI keys sit in astro-config.json, a private Drive file shared only with that robot account. Change a key there and the next run uses it.", code: "drive_sync.py secrets" },
         { n: "run", e: [1], t: "Keys are masked while it runs", d: "The job loads the keys into memory and GitHub hides their values in every log line. Files are written to a temp folder outside the code, so nothing can be committed.", code: "::add-mask:: | SNAPSHOT_DIR=$RUNNER_TEMP" },
-        { n: "data", e: [2], t: "Only counts are stored", d: "astro-data.json holds daily totals and funnel counts. No chat text, names or phone numbers. The AI keeps only topic counts, never the conversation.", viz: chipsViz([["✓", "counts"], ["✓", "funnels"], ["✕", "chat text"], ["✕", "phone numbers"]]) },
+        { n: "data", e: [2], t: "Only counts are stored", d: "astro-data.json holds daily totals and funnel counts. No conversation text, names or phone numbers. The AI keeps only topic counts, never what was said.", viz: chipsViz([["✓", "counts"], ["✓", "funnels"], ["✕", "conversation text"], ["✕", "phone numbers"]]) },
         { n: "site", e: [], t: "The web page itself is empty", d: "Anyone can load the page, but it contains only code and the login screen. There is no data inside it.", code: "docs/ on GitHub Pages" },
         { n: "sign", e: [3], t: "Sign in with Google", d: "The Google app is in testing mode, so only accounts the owner adds as test users can even sign in.", code: "Google Auth Platform · Audience" },
         { n: "read", e: [4, 5], t: "Drive decides, with your own access", d: "The browser asks Drive for the data file using the viewer's own token. If the file isn't shared with that account, Drive refuses and nothing loads.", code: "drive.readonly · viewer token" },
         { n: "calc", e: [6], t: "The formulas are a separate lock", d: "The queries and logic tab reads another private file, so seeing the numbers doesn't mean seeing how they're built.", code: "METHOD_FILE_ID" },
       ] };
-    return `${head("03", "shield", "How it works · 2 of 3", `Where the data lives, and <span class="pos">who can see it</span>.`, badge(1, "1", "secret on GitHub") + badge(2, "0", "chat text stored") + badge(3, "2", "private Drive files"))}
+    return `${head("03", "shield", "How it works · 2 of 3", `Where the data lives, and <span class="pos">who can see it</span>.`, badge(1, "1", "secret on GitHub") + badge(2, "0", "conversation text stored") + badge(3, "2", "private Drive files"))}
       ${rv(4, flow("sec", F), "dk-flow-wrap")}`;
   }
 
@@ -378,30 +378,30 @@ const Deck = (() => {
     const A = m.A, ai = m.ai, info = aiInfo(ai.model);
     const F = { w: 1020, h: 600,
       nodes: [
-        { id: "chats", x: 10, y: 60, w: 180, h: 100, icon: "chat", t: "Yukti chats", s: "today + recent days", tone: "violet" },
+        { id: "chats", x: 10, y: 60, w: 180, h: 100, icon: "chat", t: "Yukti API", s: "conversations, today + recent days", tone: "violet" },
         { id: "job", x: 240, y: 60, w: 190, h: 100, icon: "clock", t: "analyse_job.py", s: `every ${AI_RUN.every}`, tone: "ink" },
-        { id: "trim", x: 480, y: 60, w: 190, h: 100, icon: "code", t: "Prepare each chat", s: "phones & emails masked" },
+        { id: "trim", x: 480, y: 60, w: 190, h: 100, icon: "code", t: "Prepare each conversation", s: "phones & emails masked" },
         { id: "llm", x: 720, y: 60, w: 290, h: 100, icon: "robot", t: info.provider, s: info.models, tone: "violet" },
-        { id: "labels", x: 720, y: 250, w: 290, h: 100, icon: "file", t: "Labels per chat", s: "topic · issue · mood · language", tone: "amber" },
-        { id: "cache", x: 480, y: 250, w: 190, h: 100, icon: "repeat", t: "Label cache", s: "each chat read once", tone: "teal" },
+        { id: "labels", x: 720, y: 250, w: 290, h: 100, icon: "file", t: "Labels per conversation", s: "topic · issue · mood · language", tone: "amber" },
+        { id: "cache", x: 480, y: 250, w: 190, h: 100, icon: "repeat", t: "Label cache", s: "each one read once", tone: "teal" },
         { id: "limit", x: 240, y: 250, w: 190, h: 100, icon: "alert", t: "Limit or failure?", s: "wait, retry, never guess", tone: "red" },
-        { id: "store", x: 480, y: 440, w: 190, h: 100, icon: "drive", t: "Counts to Drive", s: "no chat text saved", tone: "teal" },
+        { id: "store", x: 480, y: 440, w: 190, h: 100, icon: "drive", t: "Counts to Drive", s: "no text saved", tone: "teal" },
         { id: "dash", x: 720, y: 440, w: 290, h: 100, icon: "spark", t: "Conversation Insights", s: "topics, issues, read-out" },
       ],
       edges: [["chats", "job"], ["job", "trim"], ["trim", "llm"], ["llm", "labels", "JSON"], ["labels", "cache"], ["cache", "limit"], ["limit", "job", "retry"], ["cache", "store"], ["store", "dash"]],
       steps: [
-        { n: "chats", e: [], t: "It starts from the real chats", d: "The job reads the day's conversations from Yukti, the same ones counted on the dashboard.", code: "pull_yukti.fetch_yukti_day(collect=True)" },
+        { n: "chats", e: [], t: "One conversation = one full session", d: "The job reads the day's conversations from Yukti, the same ones counted on the dashboard. One conversation is one whole call or chat session with an astrologer, from start to end, however many messages it has. A user who talks on two days has two conversations.", code: "pull_yukti.fetch_yukti_day(collect=True)" },
         { n: "job", e: [0], t: `Runs every ${AI_RUN.every}`, d: AI_RUN.schedule, code: "hourly-pulse.yml | drive_sync.py due" },
-        { n: "trim", e: [1], t: "Only the chat text is sent", d: "Each chat goes with Yukti's own summary and its text. Phone numbers and emails are masked first, and no user id or name is sent. The text lives only in the job's memory.", code: "analyser.conversation_record()" },
-        { n: "llm", e: [2], t: `AI reads 10 chats at a time`, d: info.llm, code: "analyser.LLM.json()", viz: chipsViz(info.chips) },
-        { n: "labels", e: [3], t: "Every chat gets labels", d: "A topic (career, marriage, health…), any issue, mood, language, and an estimated gender and age group. Answers must match a fixed list, or they're rejected.", viz: chipsViz([["topic", ""], ["issue", ""], ["mood", ""], ["language", ""], ["gender*", "est."], ["age*", "est."]]) },
-        { n: "cache", e: [4], t: "Nothing is read twice", d: "Labels are cached by a fingerprint of the chat id, so a chat already read is never sent again, even if the job reruns.", code: "label_cache · sha1(id)" },
-        { n: "limit", e: [5, 6], t: "If a limit is hit or a chat fails", d: AI_RUN.retry, code: "label_cache · next run" },
-        { n: "store", e: [7], t: "Only counts are kept", d: "Labels are rolled up into counts per topic, issue and platform for the day. The chat text is thrown away.", code: "analyser.rollup()" },
+        { n: "trim", e: [1], t: "Only the conversation text is sent", d: "Each conversation goes with Yukti's own summary and its transcript. A long one is cut to its first 500 and last 300 characters, where the question and the outcome usually are. Phone numbers and emails are masked, no user id or name is sent, and conversations where the user said nothing are skipped without an AI call.", code: "analyser.conversation_record()" },
+        { n: "llm", e: [2], t: `AI reads 10 conversations at a time`, d: info.llm, code: "analyser.LLM.json()", viz: chipsViz(info.chips) },
+        { n: "labels", e: [3], t: "Every conversation gets labels", d: "A topic (career, marriage, health…), any issue, mood, language, and an estimated gender and age group. Answers must match a fixed list, or they're rejected.", viz: chipsViz([["topic", ""], ["issue", ""], ["mood", ""], ["language", ""], ["gender*", "est."], ["age*", "est."]]) },
+        { n: "cache", e: [4], t: "Nothing is read twice", d: "Labels are cached by a fingerprint of the conversation id, so a conversation already read is never sent again, even if the job reruns.", code: "label_cache · sha1(id)" },
+        { n: "limit", e: [5, 6], t: "If a limit is hit or a conversation fails", d: AI_RUN.retry, code: "label_cache · next run" },
+        { n: "store", e: [7], t: "Only counts are kept", d: "Labels are rolled up into counts per topic, issue and platform for the day. The conversation text is thrown away.", code: "analyser.rollup()" },
         { n: "dash", e: [8], t: "You see the result", d: `Analysed ${ai.done} of the last ${ai.of} days so far${ai.missing.length ? `. Still to fill: ${ai.missing.slice(0, 5).map(shortDate).join(", ")}${ai.missing.length > 5 ? "…" : ""}` : ", nothing missing"}.` },
       ] };
     return `${head("04", "robot", "How it works · 3 of 3", `How AI reads <span class="vio">every conversation</span>.`,
-        badge(1, `${ai.done}/${ai.of}`, "days analysed (30)") + badge(2, A && A.total ? num(A.total) : "—", "chats read · 7 days") + badge(3, info.cost, "cost"))}
+        badge(1, `${ai.done}/${ai.of}`, "days analysed (30)") + badge(2, A && A.total ? num(A.total) : "—", "conversations read · 7 days") + badge(3, info.cost, "cost"))}
       ${rv(4, flow("ai", F), "dk-flow-wrap")}`;
   }
 
@@ -465,9 +465,9 @@ const Deck = (() => {
     if (!A || !A.total) left = rv(4, `<div class="dk-panel dk-empty" data-go="analyser">${ic("spark", "ic-big")}<p>The AI reading of these days hasn't landed yet.</p></div>`);
     else {
       const top = A.ranked.slice(0, 8), tmax = top.length ? top[0][1].n : 1;
-      const bars = top.map(([k, t], i) => `<div class="dk-tp rv" style="--i:${i + 4}" data-go="analyser"><span class="n">${esc(A.tl(k))}</span><div class="tr"><i style="--w:${(100 * t.n / tmax).toFixed(1)}%"></i></div><span class="p">${pct(t.n, A.real).toFixed(0)}%</span><em class="dk-tp-n">${fmt(t.n)} chats</em></div>`).join("");
+      const bars = top.map(([k, t], i) => `<div class="dk-tp rv" style="--i:${i + 4}" data-go="analyser"><span class="n">${esc(A.tl(k))}</span><div class="tr"><i style="--w:${(100 * t.n / tmax).toFixed(1)}%"></i></div><span class="p">${pct(t.n, A.real).toFixed(0)}%</span><em class="dk-tp-n">${fmt(t.n)} conversations</em></div>`).join("");
       const ring = (k, v, col) => `<div class="dk-ring-card" data-go="analyser"><svg viewBox="0 0 42 42"><circle class="bg" cx="21" cy="21" r="16"/><circle class="fg" cx="21" cy="21" r="16" style="--p:${(v || 0).toFixed(1)};stroke:${col}"/></svg><div><span class="v">${num(v, { suf: "%" })}</span><span class="k">${k}</span></div></div>`;
-      left = `<div class="dk-panel dk-topics"><p class="dk-ph">What people ask · last 7 days <span class="dk-legend">${fmt(A.real)} chats with a real question</span></p>${bars}</div>
+      left = `<div class="dk-panel dk-topics"><p class="dk-ph">What people ask · last 7 days <span class="dk-legend">${fmt(A.real)} conversations with a real question</span></p>${bars}</div>
         ${rv(5, `<div class="dk-rings">${ring("had a real question", pct(A.real, A.total), "#6B4EFF")}${ring("hit a problem", pct(A.withIssue, A.real), "#B45309")}${ring("left unhappy", pct(A.neg, A.real), "#C8102E")}</div>`)}`;
     }
     const t0 = A && A.ranked[0];
