@@ -85,10 +85,13 @@ frontend reads that file with the signed-in user's Google token.
 - **Data:** `astro-data.json` in Navya's Drive, shared with allowed emails (Viewer) and the
   service account (Editor). Never committed; `docs/data/` is git-ignored.
 - **Pinot / Yukti / LLM keys:** `astro-config.json` in Drive, shared only with the service account.
-  Conversation Analyser needs a free Groq key as `LLM_API_KEY` (console.groq.com, no card).
-  Optional: `LLM_MODELS` (comma list, tried in order), or `LLM_BASE_URL` for any OpenAI-compatible
-  server such as Ollama.
-- **4-hourly job (`Hourly Pulse + Conversation Analysis`, runs every 4 hours; GitHub wakes it every 30 minutes and it only does work once 4 hours have passed since the last run, so a skipped GitHub schedule slot no longer means a missed run):** records today's running totals for the Pulse
+  Conversation Analyser needs a free Groq key as `LLM_API_KEY` (console.groq.com, no card; Groq
+  keeps no inference data). Optional: `LLM_MODELS` (comma list, tried in order), or `LLM_BASE_URL`
+  for any OpenAI-compatible server (Ollama; the Gemini API paid tier is supported too, but not used).
+- **2-hourly job (`Hourly Pulse + Conversation Analysis`):** started every 2 hours by the
+  `Analyser timer` workflow (GitHub skips most cron slots, so the timer keeps its own loop; cron is
+  a backup). It only does work once 2 hours have passed since the last run, and starts the next run
+  at once while older days are still missing. It records today's running totals for the Pulse
   tab, labels each new Yukti chat once (topic, issues, mood, language, estimated gender/age) and back-fills
   older days as the free allowance permits. Only counts and AI read-outs are saved to Drive; no
   conversation text, names, phone numbers or ids.

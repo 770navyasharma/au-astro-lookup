@@ -6,7 +6,8 @@ Each run:
      hour, so the dashboard can compare "today so far" with the usual day at this hour.
   2. Labels today's new conversations (each chat once; labels cached by a hash of its id).
   3. With whatever free allowance and time is left, back-fills older days that have no
-     analysis yet, newest first. A day is written once 98% of it is labelled.
+     analysis yet, newest first. A day is written once every chat is labelled (or the
+     model failed on it 3 times; those show as "could not be analysed", never guessed).
   4. Writes AI read-outs for the latest 7 and 30 days once a day.
 Free-tier limits simply pause the work; the next run carries on.
 
@@ -27,38 +28,53 @@ import drive_sync  # noqa: E402
 from pull_yukti import fetch_yukti_day  # noqa: E402
 
 RUN_MINUTES = float(os.environ.get("ANALYSE_RUN_MINUTES", "40"))
-BACKFILL_DAYS = int(os.environ.get("BACKFILL_DAYS", "30"))
+BACKFILL_DAYS = int(os.environ.get("BACKFILL_DAYS", "45"))
+RELABEL = os.environ.get("RELABEL_OTHER_MODELS", "true").lower() != "false"
 HOURLY_KEEP_DAYS = 70
-DONE_SHARE = 0.98
 
 
 def _key(conv_id: str):
     return hashlib.sha256(conv_id.encode()).hexdigest()[:16] if conv_id else None
 
 
-MAX_TRIES = 2
+MAX_TRIES = 3
+
+
+def _given_up(v) -> bool:
+    return isinstance(v, int) and v >= MAX_TRIES
 
 
 def label_with_cache(recs: list, cache: dict, deadline: float) -> list:
     """cache: {hash: label dict} or {hash: n} = failed n times so far. A chat the model
-    could not label twice is counted as "other" so it never blocks its day."""
+    could not read after MAX_TRIES attempts (over separate calls) is left unlabelled and shown
+    as "could not be analysed": it is never guessed into a topic, and it does not block its day."""
     keys = [_key(r["id"]) for r in recs]
-    todo = [i for i, k in enumerate(keys) if not (k and isinstance(cache.get(k), dict))]
+    todo = [i for i, k in enumerate(keys) if not (k and (isinstance(cache.get(k), dict) or _given_up(cache.get(k))))]
     new = analyser.label_conversations([recs[i] for i in todo], deadline) if todo else []
     labels = [cache.get(k) if k and isinstance(cache.get(k), dict) else None for k in keys]
     for i, lab in zip(todo, new):
         k = keys[i]
-        if lab is None and k and i < len(new) and analyser.last_attempted(recs[i]):
-            tries = (cache.get(k) or 0) + 1
-            if tries >= MAX_TRIES:
-                lab = dict(analyser.EMPTY_LABEL, topic="other")
-            else:
-                cache[k] = tries
+        if lab is None and k and analyser.last_attempted(recs[i]):
+            cache[k] = (cache.get(k) or 0) + 1
         labels[i] = lab
         if lab and k:
             cache[k] = lab
-    print(f"  {len(recs)} conversations, {len(todo)} new, {sum(1 for x in labels if x)} labelled")
+    gave_up = sum(1 for k in keys if k and _given_up(cache.get(k)))
+    print(f"  {len(recs)} conversations, {len(todo)} new, {sum(1 for x in labels if x)} labelled"
+          + (f", {gave_up} could not be read after {MAX_TRIES} tries" if gave_up else ""))
     return labels
+
+
+def day_complete(recs: list, labels: list, cache: dict) -> bool:
+    """Every chat is labelled, or the model failed on it MAX_TRIES times."""
+    return bool(recs) and all(lab or _given_up(cache.get(_key(r["id"]))) for r, lab in zip(recs, labels))
+
+
+def _output(name: str, value: str) -> None:
+    """Tell the workflow (e.g. more=true: time ran out with free allowance left, start again now)."""
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+            f.write(f"{name}={value}\n")
 
 
 def hourly_counts(y: dict) -> dict:
@@ -123,8 +139,14 @@ def main():
         live = store.get("live") or {}
         caches = store.get("label_cache") or {}
         if live.get("date") and live.get("date") != today and live.get("cache"):
-            caches.setdefault(live["date"], {}).update(live["cache"])   # yesterday's live labels carry over
-        cache = live.get("cache", {}) if live.get("date") == today else {}
+            carry = caches.setdefault(live["date"], {})   # yesterday's live labels carry over
+            if carry.get("_models", live.get("models")) == live.get("models"):
+                carry.update(live["cache"])
+                carry["_models"] = live.get("models")
+        same_models = live.get("models") == analyser.LLM_MODELS
+        if not same_models:
+            print(f"Model changed to {analyser.LLM_MODELS}: today is re-read by the new model")
+        cache = live.get("cache", {}) if live.get("date") == today and same_models else {}
         labels = label_with_cache(recs, cache, deadline)
         block = analyser.rollup(recs, labels)
         block.update({"model": analyser.model_name(), "labels": analyser.labels_meta()})
@@ -132,7 +154,7 @@ def main():
         age_h = (now - dt.datetime.fromisoformat(live["digest_at"])).total_seconds() / 3600 \
             if live.get("date") == today and live.get("digest_at") else 99
         read = block["total"] - block["untagged"]   # refresh the read-out as more chats get read, not as the day grows
-        if old.get("digest") and read < old.get("digest_total", 0) * 1.15 and age_h < 3:
+        if same_models and old.get("digest") and read < old.get("digest_total", 0) * 1.15 and age_h < 3:
             block["digest"], block["digest_total"], digest_at = old["digest"], old["digest_total"], live["digest_at"]
         else:
             try:
@@ -142,23 +164,38 @@ def main():
             block["digest_total"], digest_at = read, now.isoformat()
         changes["live"] = {"date": today, "updated_at": now.isoformat(), "digest_at": digest_at,
                            "yukti": {k: y.get(k) for k in ("stats", "totals", "avg_duration")},
-                           "analysis": block, "cache": cache}
+                           "analysis": block, "cache": cache, "models": analyser.LLM_MODELS}
 
         # --- 3. back-fill older days, newest first ---
         done = {}
+        more_work = False
         first = max(drive_sync.FIRST_DATE, (now.date() - dt.timedelta(days=BACKFILL_DAYS)).isoformat())
-        pending = sorted((d for d, snap in (store.get("dates") or {}).items()
-                          if d >= first and (not snap.get("analysis") or (snap["analysis"].get("total") and not snap["analysis"].get("digest")))),
+        def needs_work(snap):
+            a = snap.get("analysis")
+            if not a:
+                return True
+            if a.get("total") and not a.get("digest"):
+                return True
+            # days read by an older model are read again by the current one, so every day in
+            # range is labelled the same way (old numbers stay on show until the new ones are done)
+            return RELABEL and a.get("model") not in analyser.LLM_MODELS
+        pending = sorted((d for d, snap in (store.get("dates") or {}).items() if d >= first and needs_work(snap)),
                          reverse=True)
         for d in pending:
-            if time.time() > deadline or (analyser._llm and len(analyser._llm.exhausted) >= len(analyser.LLM_MODELS)):
+            if time.time() > deadline:
+                more_work = True
+                break
+            if (analyser._llm and len(analyser._llm.exhausted) >= len(analyser.LLM_MODELS)):
                 break
             print(f"Back-fill {d}:")
             yd = fetch_yukti_day(d, collect=True)
             drecs = yd.pop("_convs", [])
             dcache = caches.setdefault(d, {})
+            if dcache.get("_models") != analyser.LLM_MODELS:   # labels from another model: start the day afresh
+                dcache.clear()
+                dcache["_models"] = analyser.LLM_MODELS
             dlabels = label_with_cache(drecs, dcache, deadline)
-            if drecs and sum(1 for x in dlabels if x) >= DONE_SHARE * len(drecs):
+            if day_complete(drecs, dlabels, dcache):
                 done[d] = analyser.finish_day(drecs, dlabels, d)
                 if done[d].get("digest") or not done[d].get("total"):
                     caches.pop(d, None)
@@ -166,9 +203,14 @@ def main():
                 else:   # labels kept, read-out retried next run from the cache (no re-labelling)
                     print(f"  {d} labelled, read-out waits for free allowance")
             else:
-                break   # allowance or time ran out mid-day; resume here next run
+                # allowance or time ran out mid-day; resume here next run
+                more_work = time.time() > deadline and not (analyser._llm and len(analyser._llm.exhausted) >= len(analyser.LLM_MODELS))
+                break
         changes["label_cache"] = {d: c for d, c in caches.items() if d >= first}
         changes["done_days"] = done
+        left = [d for d in pending if d not in done]
+        print(f"Days still to analyse: {', '.join(sorted(left)) or 'none'}")
+        _output("more", "true" if more_work and left else "false")
 
     # --- 4. write back onto the latest file (a daily run may have finished meanwhile) ---
     raw = drive_sync.download(s, file_id)
@@ -184,7 +226,9 @@ def main():
         range_digests(fresh, deadline + 300)
     fresh["pulse_updated_at"] = now.isoformat()
     drive_sync.upload(s, file_id, json.dumps(fresh, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
-    print(f"Saved. {analyser._llm.calls if analyser._llm else 0} model calls in {int(time.time() - t0)}s")
+    L = analyser._llm
+    print(f"Saved. {L.calls if L else 0} model calls, {L.tokens_in if L else 0} input + {L.tokens_out if L else 0} "
+          f"output tokens in {int(time.time() - t0)}s")
 
 
 if __name__ == "__main__":

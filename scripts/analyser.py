@@ -8,7 +8,10 @@ talk stats (duration, turns). Everything is rolled up into counts: no conversati
 text, names, phone numbers or ids are saved anywhere.
 
 Works with any OpenAI-compatible chat endpoint:
-  - Groq free tier (default): LLM_API_KEY from console.groq.com, no card needed.
+  - Gemini API, paid tier (supported, not used: needs billing; free-tier prompts are used by Google):
+    LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
+    LLM_MODELS=gemini-3.5-flash-lite, LLM_API_KEY from aistudio.google.com
+  - Groq free tier (default, in use): LLM_API_KEY from console.groq.com, no card needed.
     Groq keeps no inference data by default.
   - Ollama (inside a GitHub Action or on a Mac): LLM_BASE_URL=http://localhost:11434/v1
 Env (from astro-config.json in Drive):
@@ -30,10 +33,13 @@ LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://api.groq.com/openai/v1").
 LLM_MODELS = [m.strip() for m in os.environ.get(
     "LLM_MODELS", "openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b").split(",") if m.strip()]
 BATCH_SIZE = int(os.environ.get("LLM_BATCH", "10"))
-MIN_GAP_SEC = float(os.environ.get("LLM_MIN_GAP_SEC", "8"))   # pacing per model (free tokens/minute)
+_PAID = "googleapis.com" in LLM_BASE_URL   # Gemini paid tier: high per-minute limits, reads more of each chat
+MIN_GAP_SEC = float(os.environ.get("LLM_MIN_GAP_SEC", "1" if _PAID else "8"))   # pacing per model (free tokens/minute)
 # Free tiers cap tokens per day, so each chat is kept short: Yukti's summary plus the
 # start and end of the chat (where the question and any problem usually show).
-HEAD_CHARS, TAIL_CHARS = 500, 300
+# With a paid model set LLM_HEAD_CHARS / LLM_TAIL_CHARS higher so it reads (nearly) the whole chat.
+HEAD_CHARS = int(os.environ.get("LLM_HEAD_CHARS", "1500" if _PAID else "500"))
+TAIL_CHARS = int(os.environ.get("LLM_TAIL_CHARS", "700" if _PAID else "300"))
 
 TOPICS = {
     "love_marriage":   ("Love & marriage",   "marriage timing, rishta/match, kundli milan, love life, partner, divorce, relationship problems"),
@@ -149,7 +155,9 @@ class LLM:
         self.exhausted = set()
         self.no_reasoning_params = set()
         self.last_call = {}
+        self.no_schema = set()
         self.calls = 0
+        self.tokens_in = self.tokens_out = 0
         self.used_model = None
 
     def _model(self) -> str:
@@ -158,15 +166,20 @@ class LLM:
             raise OutOfFreeQuota()
         return left[0]
 
-    def _payload(self, model: str, prompt: str, user: str, max_tokens: int) -> dict:
-        p = {"model": model, "temperature": 0, "max_tokens": max_tokens,
-             "response_format": {"type": "json_object"},
+    def _payload(self, model: str, prompt: str, user: str, max_tokens: int, schema: dict = None) -> dict:
+        m = model.lower()
+        fmt = {"type": "json_object"}
+        if "gemini" in m and schema and model not in self.no_schema:
+            # Gemini enforces the schema itself, so answers can't drift outside the allowed labels
+            fmt = {"type": "json_schema", "json_schema": {"name": "answer", "schema": schema}}
+        p = {"model": model, "temperature": 0, "max_tokens": max_tokens, "response_format": fmt,
              "messages": [{"role": "system", "content": prompt}, {"role": "user", "content": user}]}
         # Thinking models spend output tokens on reasoning first, which cut the JSON short (400
         # json_validate_failed on Groq). Labelling needs little thought, so keep it short and hidden.
         if model not in self.no_reasoning_params:
-            m = model.lower()
-            if "gpt-oss" in m:
+            if "gemini" in m:
+                p.update(reasoning_effort="low")   # thinking is billed as output; labelling needs little
+            elif "gpt-oss" in m:
                 p.update(reasoning_effort="low", include_reasoning=False)
             elif "qwen3" in m:
                 p.update(reasoning_effort="none", reasoning_format="hidden")
@@ -175,6 +188,7 @@ class LLM:
     def json(self, system: str, user: str, schema: dict, max_tokens: int = 3000) -> dict:
         prompt = system + "\n\nReply with JSON only, matching this JSON schema:\n" + json.dumps(schema)
         budget = max_tokens
+        transient = False   # last failure was a limit / server / network error, not a bad answer
         for _ in range(len(LLM_MODELS) * 3 + 2):
             model = self._model()
             gap = MIN_GAP_SEC - (time.time() - self.last_call.get(model, 0))
@@ -183,11 +197,13 @@ class LLM:
             self.last_call[model] = time.time()
             try:
                 r = self.s.post(f"{LLM_BASE_URL}/chat/completions", timeout=180,
-                                json=self._payload(model, prompt, user, budget))
+                                json=self._payload(model, prompt, user, budget, schema))
             except requests.RequestException as e:
                 print(f"  {model}: {type(e).__name__}, retrying")
+                transient = True
                 time.sleep(5)
                 continue
+            transient = r.status_code == 429 or r.status_code >= 500
             if r.status_code == 429:
                 wait = float(r.headers.get("retry-after") or 60)
                 if wait > 90:  # daily allowance used up: move to the next model
@@ -213,7 +229,11 @@ class LLM:
                     budget = min(budget * 2, 8000)
                     print(f"  {model}: {code or 'bad JSON'}, retrying with {budget} tokens")
                     continue
-                if any(k in msg for k in ("reasoning_effort", "include_reasoning", "reasoning_format")):
+                if model not in self.no_schema and ("response_format" in msg or "json_schema" in msg or "schema" in msg.lower()):
+                    self.no_schema.add(model)
+                    print(f"  {model}: schema not accepted ({msg[:80]}), retrying with plain JSON")
+                    continue
+                if any(k in msg for k in ("reasoning_effort", "include_reasoning", "reasoning_format", "thinking")):
                     self.no_reasoning_params.add(model)
                     print(f"  {model}: reasoning options not accepted, retrying without them")
                     continue
@@ -224,9 +244,17 @@ class LLM:
             r.raise_for_status()
             self.calls += 1
             self.used_model = model
+            usage = r.json().get("usage") or {}
+            self.tokens_in += usage.get("prompt_tokens") or 0
+            self.tokens_out += usage.get("completion_tokens") or 0
             text = r.json()["choices"][0]["message"].get("content") or "{}"
             text = text[text.find("{"): text.rfind("}") + 1] or "{}"
             return json.loads(text)
+        if transient:
+            # the service kept refusing (limits or outage): stop this run and carry on next run,
+            # without counting it against the chats as a failed read
+            self.exhausted.update(LLM_MODELS)
+            raise OutOfFreeQuota()
         raise RuntimeError("no usable model response")
 
 

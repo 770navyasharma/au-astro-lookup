@@ -3,7 +3,7 @@ Google Drive bridge for the GitHub Action.
 
   python scripts/drive_sync.py secrets   # load Pinot/Yukti keys from Drive into the job env
   python scripts/drive_sync.py push      # merge docs/data/*.json into the Drive data file
-  python scripts/drive_sync.py due       # is the 4-hourly analysis due? (reads pulse_updated_at)
+  python scripts/drive_sync.py due       # is the 2-hourly analysis due? (reads pulse_updated_at)
   python scripts/drive_sync.py plan      # work out which days are missing in Drive (auto catch-up)
                                          # and from which day to re-pull Yukti (last 30 days)
 
@@ -134,7 +134,7 @@ def cmd_plan(s: AuthorizedSession) -> None:
 def cmd_due(s: AuthorizedSession) -> None:
     """GitHub often delays or drops scheduled runs, so the workflow wakes every 30 minutes
     and only does real work once EVERY_HOURS have passed since the last successful run."""
-    every = float(os.environ.get("EVERY_HOURS", "4"))
+    every = float(os.environ.get("EVERY_HOURS", "2"))
     store = json.loads(download(s, os.environ["DRIVE_DATA_FILE_ID"]) or b"{}")
     last = store.get("pulse_updated_at")
     age = (dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(last)).total_seconds() / 3600 if last else 99
