@@ -8,10 +8,10 @@ talk stats (duration, turns). Everything is rolled up into counts: no conversati
 text, names, phone numbers or ids are saved anywhere.
 
 Works with any OpenAI-compatible chat endpoint:
-  - Gemini API, paid tier (chosen 2026-12-13; paid-tier prompts are not used by Google):
+  - Gemini API, paid tier (supported, not used: needs billing; free-tier prompts are used by Google):
     LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
     LLM_MODELS=gemini-3.5-flash-lite, LLM_API_KEY from aistudio.google.com
-  - Groq free tier (old default): LLM_API_KEY from console.groq.com, no card needed.
+  - Groq free tier (default, in use): LLM_API_KEY from console.groq.com, no card needed.
     Groq keeps no inference data by default.
   - Ollama (inside a GitHub Action or on a Mac): LLM_BASE_URL=http://localhost:11434/v1
 Env (from astro-config.json in Drive):
