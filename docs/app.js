@@ -724,7 +724,7 @@ function renderDaily(dates, snaps) {
 }
 
 // =============================================================================
-// CONVERSATION ANALYSER (a free model labels each chat every 2 hours; page builds the view live)
+// CONVERSATION ANALYSER (a free model labels each conversation every 2 hours; page builds the view live)
 // =============================================================================
 const TOPIC_COLOR = "#6B4EFF";
 const AGE_ORDER = ["under_25", "25_34", "35_44", "45_59", "60_plus"];
@@ -763,6 +763,7 @@ function aggregateAnalysis(blocks) {
     Object.assign(A.labels.topics, (b.a.labels || {}).topics || {});
     Object.assign(A.labels.issues, (b.a.labels || {}).issues || {});
     A.model = b.a.model || A.model;
+    if (b.a.model) (A.models = A.models || new Set()).add(b.a.model);
     A.untagged += b.a.untagged || 0;
     for (const r of b.a.rows || []) {
       if (ch !== "all" && r.platform !== ch) continue;
@@ -888,30 +889,50 @@ async function typeInto(el, text, run, cps) {
   }
   caret.remove();
 }
+const AN_ICON = {
+  ask: '<path d="M4 5h16v11H9l-5 4z"/><path d="M9.5 9a2.5 2.5 0 1 1 3.3 2.4c-.5.2-.8.6-.8 1.1v.3"/><circle cx="12" cy="15.3" r=".6" fill="currentColor"/>',
+  talk: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+  wrong: '<path d="M12 3l10 18H2z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.5" r=".7" fill="currentColor"/>',
+  who: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.6"/><path d="M15.6 14.3A5 5 0 0 1 21.5 19"/>',
+  fix: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',
+  day: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  spark: '<path d="M10 3l1.6 4.4L16 9l-4.4 1.6L10 15l-1.6-4.4L4 9l4.4-1.6z"/><path d="M18 13l.9 2.1L21 16l-2.1.9L18 19l-.9-2.1L15 16l2.1-.9z"/>',
+};
+const anIc = k => `<svg class="an-ic" viewBox="0 0 24 24" aria-hidden="true">${AN_ICON[k] || AN_ICON.spark}</svg>`;
+const SEC_KIND = t => /who/i.test(t) ? "who" : /ask/i.test(t) ? "ask" : /talk/i.test(t) ? "talk" : /wrong|problem|issue/i.test(t) ? "wrong" : /fix|action/i.test(t) ? "fix" : "spark";
+
 async function renderReadout(d, meta, dayList, run) {
   const body = document.getElementById("an-readout-body");
   const badge = document.getElementById("an-readout-badge");
   badge.textContent = meta.badge; badge.className = "an-badge" + (meta.numbers ? " numbers" : "");
   document.getElementById("an-readout-sub").textContent = meta.sub;
+  const src = document.getElementById("an-readout-src");
+  if (src) src.innerHTML = meta.numbers
+    ? `<span><b>Written by</b>the dashboard itself, from the counts below (no AI)</span><span><b>Why</b>an AI-written read-out exists only for a single analysed day or the latest 7 or 30 analysed days</span>`
+    : `<span><b>Written by</b>AI (${escapeHtml(d.model || state.anModel || "Groq")})</span><span><b>From</b>the counts below + up to 25 random, anonymised Yukti summaries</span><span><b>Check</b>it can word things loosely: the charts below are the exact numbers</span>`;
   body.innerHTML = "";
-  const h = document.createElement("p"); h.className = "an-headline"; body.appendChild(h);
-  await typeInto(h, d.headline || "", run, 90);
+  const hero = document.createElement("div"); hero.className = "an-hero";
+  hero.innerHTML = `${anIc("spark")}<div><span class="an-hero-k">The one thing to know</span><p class="an-headline"></p></div>`;
+  body.appendChild(hero);
+  await typeInto(hero.querySelector(".an-headline"), d.headline || "", run, 90);
+  const grid = document.createElement("div"); grid.className = "an-ro-grid"; body.appendChild(grid);
   const secs = (d.sections || []).concat(d.actions && d.actions.length ? [{ title: "Suggested fixes", points: d.actions, actions: true }] : []);
   for (const s of secs) {
     if (run !== state.anRun) return;
-    const sec = document.createElement("div"); sec.className = "an-sec" + (s.actions ? " an-actions" : "");
-    sec.innerHTML = `<h4>${escapeHtml(s.title)}</h4><ul></ul>`;
-    body.appendChild(sec);
-    const ul = sec.querySelector("ul");
+    const kind = s.actions ? "fix" : SEC_KIND(s.title);
+    const card = document.createElement("div"); card.className = `an-ro-card k-${kind}` + (s.actions ? " an-actions" : "");
+    card.innerHTML = `<div class="an-ro-h">${anIc(kind)}<h4>${escapeHtml(s.title)}</h4><span class="an-ro-n">${(s.points || []).length}</span></div><ul></ul>`;
+    grid.appendChild(card);
+    const ul = card.querySelector("ul");
     for (const p of s.points || []) {
       const li = document.createElement("li"); ul.appendChild(li);
       await typeInto(li, p, run, 160);
     }
   }
   if (dayList && dayList.length) {
-    const sec = document.createElement("div"); sec.className = "an-sec an-days";
-    sec.innerHTML = `<h4>Day by day</h4><ul>${dayList.map(([d, t]) => `<li><b>${escapeHtml(d)}</b>${escapeHtml(t)}</li>`).join("")}</ul>`;
-    body.appendChild(sec);
+    const card = document.createElement("div"); card.className = "an-ro-card k-day an-days";
+    card.innerHTML = `<div class="an-ro-h">${anIc("day")}<h4>Day by day · AI headline of each analysed day</h4></div><ul>${dayList.map(([d, t]) => `<li><b>${escapeHtml(d)}</b>${escapeHtml(t)}</li>`).join("")}</ul>`;
+    body.appendChild(card);
   }
 }
 
@@ -919,15 +940,44 @@ async function renderReadout(d, meta, dayList, run) {
 function anKpis(A) {
   const c = A.type.call, h = A.type.chat;
   const tiles = [
-    { label: "Conversations analysed", value: fmt(A.total), sub: `${fmt(A.noContent)} had no real question` },
-    { label: "Calls · Chats", value: `${fmt(c.n)}<small>· ${fmt(h.n)}</small>`, sub: `${fmtPct(pctOf(c.n, c.n + h.n))} calls` },
-    { label: "Avg call time", value: fmtDuration(c.durN ? c.sec / c.durN : 0), sub: `${(c.n ? c.turns / c.n : 0).toFixed(1)} user turns` },
-    { label: "Avg chat length", value: `${(h.n ? h.turns / h.n : 0).toFixed(1)}<small>msgs</small>`, sub: `~${Math.round(h.turns ? h.chars / h.turns : 0)} chars each` },
-    { label: "Hit an issue", value: fmtPct(pctOf(A.withIssue, A.real)), sub: A.issues[0] ? `top: ${A.il(A.issues[0][0])}` : "—" },
-    { label: "Unhappy users", value: fmtPct(pctOf(A.neg, A.real)), sub: `${fmtPct(pctOf(A.pos, A.real))} happy` },
+    { label: "Conversations analysed", tag: "AI", value: fmt(A.total), sub: `${fmt(A.real)} with a real question · ${fmt(A.noContent)} without`,
+      tip: "Conversations on the analysed days that got labels. 'Without a real question' = the user said nothing, only greeted or tested." },
+    { label: "Calls · Chats", tag: "Yukti", value: `${fmt(c.n)}<small>· ${fmt(h.n)}</small>`, sub: `${fmtPct(pctOf(c.n, c.n + h.n))} of real-question conversations are calls`,
+      tip: "Call or chat comes from Yukti's record of each conversation." },
+    { label: "Avg call time", tag: "Yukti", value: fmtDuration(c.durN ? c.sec / c.durN : 0), sub: `${(c.n ? c.turns / c.n : 0).toFixed(1)} times the user spoke, per call`,
+      tip: "Average of Yukti's call duration, over calls that have one." },
+    { label: "Avg chat length", tag: "Yukti", value: `${(h.n ? h.turns / h.n : 0).toFixed(1)}<small>msgs</small>`, sub: `user messages per chat · ~${Math.round(h.turns ? h.chars / h.turns : 0)} characters each`,
+      tip: "Counted from the user's messages in each chat." },
+    { label: "Hit a problem", tag: "AI", value: fmtPct(pctOf(A.withIssue, A.real)), sub: A.issues[0] ? `most common: ${A.il(A.issues[0][0])}` : "none flagged",
+      tip: "Share of real-question conversations where the AI flagged at least one of 9 problem types." },
+    { label: "Left unhappy", tag: "AI", value: fmtPct(pctOf(A.neg, A.real)), sub: `${fmtPct(pctOf(A.pos, A.real))} left happy · the rest neutral`,
+      tip: "The AI's read of the user's mood by the end of the conversation." },
   ];
   document.getElementById("an-kpis").innerHTML = tiles.map(t =>
-    `<div class="kpi-tile"><span class="kpi-label">${t.label}</span><span class="kpi-value">${t.value}</span><span class="kpi-sub">${t.sub}</span></div>`).join("");
+    `<div class="kpi-tile" title="${escapeHtml(t.tip)}"><span class="kpi-label">${t.label}<i class="an-tag ${t.tag === "AI" ? "ai" : "yk"}">${t.tag === "AI" ? "AI label" : "Yukti data"}</i></span><span class="kpi-value">${t.value}</span><span class="kpi-sub">${t.sub}</span></div>`).join("");
+}
+// Coverage card: how much of the range is analysed, and what the totals are made of
+function anCoverage(A, blocks) {
+  const grid = document.getElementById("an-cov-grid"), strip = document.getElementById("an-daystrip");
+  if (!grid || !strip) return;
+  const days = blocks.filter(b => !b.live), done = days.filter(b => b.a), lv = blocks.find(b => b.live);
+  const cards = [
+    { k: "Days analysed", v: `${done.length}<small> of ${days.length}</small>`, s: lv ? "in your date range, plus today so far" : "in your date range. A day counts only when all its conversations are handled" },
+    { k: "Conversations analysed", v: fmt(A.total), s: `labelled on those days${state.channel !== "all" ? ` · ${state.channel.toUpperCase()} only` : " · app + web"}` },
+    { k: "With a real question", v: fmt(A.real), s: `${fmtPct(pctOf(A.real, A.total))} · every % on this tab is out of these` },
+    { k: "No real question", v: fmt(A.noContent), s: "user said nothing, only greeted or was testing" },
+    { k: "Could not be read", v: fmt(A.untagged), s: A.untagged ? "the AI failed 3 times; left out, never guessed (app + web)" : "every conversation got labels" },
+    { k: A.models && A.models.size > 1 ? "Read by (AI models)" : "Read by (AI model)", v: `<span class="an-model">${escapeHtml(A.models && A.models.size ? [...A.models].map(x => x.split("/").pop()).join("\n") : "—")}</span>`,
+      s: "Groq free tier · when one model's free daily limit runs out the next takes over · only counts are saved" },
+  ];
+  grid.innerHTML = cards.map((c, i) => `<div class="an-cov-card" style="--i:${i}"><span class="k">${c.k}</span><span class="v">${c.v}</span><span class="s">${c.s}</span></div>`).join("");
+  const sd = d => { const x = parseYMD(d); return `${x.getDate()} ${MONTH[x.getMonth()].slice(0, 3)}`; };
+  const pills = blocks.map(b => {
+    const n = b.a ? b.a.total : 0, cls = b.live ? "live" : b.a ? "done" : "wait";
+    const tip = b.live ? `${b.date} · today so far · ${fmt(n)} conversations` : b.a ? `${b.date} · analysed · ${fmt(n)} conversations${b.a.untagged ? ` · ${b.a.untagged} could not be read` : ""}` : `${b.date} · still waiting for the AI`;
+    return `<span class="an-day ${cls}" title="${escapeHtml(tip)}"><b>${sd(b.date)}</b><small>${b.live ? "live" : b.a ? fmt(n) : "waiting"}</small></span>`;
+  }).join("");
+  strip.innerHTML = blocks.length > 62 ? "" : `<span class="an-day-k"><i class="sw done"></i>analysed <i class="sw wait"></i>waiting <i class="sw live"></i>today, live</span>${pills}`;
 }
 function hbar(key, canvasId, labels, values, color, tip) {
   destroyChart(key);
@@ -1065,9 +1115,10 @@ async function runAnalyser(animate) {
     const coverage = `Analysed ${doneInRange} of ${inRange} day${inRange === 1 ? "" : "s"} in your range` + (done.some(b => b.live) ? " + today" : "");
     const covEl = document.getElementById("an-coverage");
     if (covEl) {
-      covEl.hidden = doneInRange === inRange && !done.some(b => b.live);
+      covEl.hidden = doneInRange === inRange;   // the day strip above already shows a fully analysed range
       covEl.innerHTML = `<b>${coverage}.</b> ${done.length ? `Results below come only from: ${escapeHtml(doneTxt)}.` : ""}` +
         (doneInRange < inRange ? ` The other days are still being read by the AI model, newest first (every 2 hours). Numbers will change as they fill in.` : "");
+      if (!done.length) anCoverage(A, blocks);
     }
     if (!A.total) {
       reveal.forEach(el => el.classList.remove("pending"));
@@ -1079,6 +1130,8 @@ async function runAnalyser(animate) {
       ["topics", "issues", "topic-trend"].forEach(destroyChart);
       return;
     }
+    state.anModel = A.model;
+    anCoverage(A, blocks);
     await step(`Sorting ${fmt(A.total)} conversations into topics`);
     anKpis(A); show("#an-kpis"); anTopics(A, dates); show("#mod-an-topics");
     await step("Finding issues users ran into");
