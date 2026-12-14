@@ -154,7 +154,9 @@ def main():
         age_h = (now - dt.datetime.fromisoformat(live["digest_at"])).total_seconds() / 3600 \
             if live.get("date") == today and live.get("digest_at") else 99
         read = block["total"] - block["untagged"]   # refresh the read-out as more chats get read, not as the day grows
-        if same_models and old.get("digest") and read < old.get("digest_total", 0) * 1.15 and age_h < 3:
+        # Today's read-out costs 3 model calls; refresh it every 6 hours (or once 50% more chats are
+        # read) so the free daily allowance goes to labelling, which back-fill needs.
+        if same_models and old.get("digest") and read < old.get("digest_total", 0) * 1.5 and age_h < 6:
             block["digest"], block["digest_total"], digest_at = old["digest"], old["digest_total"], live["digest_at"]
         else:
             try:

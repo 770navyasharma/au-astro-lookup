@@ -38,20 +38,40 @@ def session() -> AuthorizedSession:
     return AuthorizedSession(creds)
 
 
+def _with_retry(call, what: str):
+    """Drive sometimes drops a connection or answers 429/5xx. Try up to 4 times
+    (waits 5, 15, 45 s) so one hiccup doesn't throw away a whole run's work."""
+    import time
+    import requests
+    for attempt in range(4):
+        try:
+            r = call()
+            if r.status_code in (429, 500, 502, 503, 504) and attempt < 3:
+                raise requests.HTTPError(f"{r.status_code}", response=r)
+            r.raise_for_status()
+            return r
+        except (requests.ConnectionError, requests.Timeout, requests.HTTPError) as e:
+            resp = getattr(e, "response", None)
+            if attempt == 3 or (resp is not None and resp.status_code not in (429, 500, 502, 503, 504)):
+                raise
+            wait = 5 * 3 ** attempt
+            print(f"  Drive {what}: {type(e).__name__} {e}; retrying in {wait}s")
+            time.sleep(wait)
+
+
 def download(s: AuthorizedSession, file_id: str) -> bytes:
-    r = s.get(f"{API}/drive/v3/files/{file_id}", params={"alt": "media", "supportsAllDrives": "true"})
-    r.raise_for_status()
-    return r.content
+    return _with_retry(lambda: s.get(f"{API}/drive/v3/files/{file_id}",
+                                     params={"alt": "media", "supportsAllDrives": "true"}, timeout=120),
+                       "download").content
 
 
 def upload(s: AuthorizedSession, file_id: str, body: bytes) -> None:
-    r = s.patch(
+    _with_retry(lambda: s.patch(
         f"{API}/upload/drive/v3/files/{file_id}",
         params={"uploadType": "media", "supportsAllDrives": "true"},
         headers={"Content-Type": "application/json"},
-        data=body,
-    )
-    r.raise_for_status()
+        data=body, timeout=180,
+    ), "upload")
 
 
 def cmd_secrets(s: AuthorizedSession) -> None:
