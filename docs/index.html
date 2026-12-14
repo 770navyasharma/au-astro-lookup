@@ -258,12 +258,20 @@
 
   <!-- ============ TAB: CONVERSATION ANALYSER ============ -->
   <section class="tab-panel hidden" data-tab="analyser">
-    <p class="an-coverage" id="an-coverage" hidden></p>
-    <section class="an-status" id="an-status">
-      <span class="an-dot" id="an-dot"></span>
-      <span class="an-status-text" id="an-status-text">Waiting for data…</span>
-      <span class="an-status-meta" id="an-status-meta"></span>
-      <label class="an-live-toggle" id="an-live-wrap" hidden><input type="checkbox" id="an-live" checked> Include today (live)</label>
+    <section class="module an-cov" id="mod-an-cov">
+      <div class="an-cov-head">
+        <h2>What this tab is built from</h2>
+        <section class="an-status" id="an-status">
+          <span class="an-dot" id="an-dot"></span>
+          <span class="an-status-text" id="an-status-text">Waiting for data…</span>
+          <span class="an-status-meta" id="an-status-meta"></span>
+        </section>
+        <label class="an-live-toggle" id="an-live-wrap" hidden><input type="checkbox" id="an-live" checked> Include today (live)</label>
+      </div>
+      <p class="mod-sub">Every number on this tab comes from Yukti's conversation records (the same ones the other tabs count, test chats removed). An AI model reads each conversation once and picks labels from fixed lists; the dashboard then only adds those labels up. Nothing here is typed in by hand.</p>
+      <div class="an-cov-grid" id="an-cov-grid"></div>
+      <div class="an-daystrip" id="an-daystrip"></div>
+      <p class="an-coverage" id="an-coverage" hidden></p>
     </section>
 
     <section class="module an-readout" id="mod-readout">
@@ -272,6 +280,7 @@
         <span class="an-badge" id="an-readout-badge"></span>
       </div>
       <p class="mod-sub" id="an-readout-sub"></p>
+      <p class="an-src" id="an-readout-src"></p>
       <div id="an-readout-body" class="an-readout-body"></div>
     </section>
 
@@ -279,7 +288,8 @@
 
     <section class="module an-reveal" id="mod-an-topics">
       <h2>What Users Ask About</h2>
-      <p class="mod-sub">One topic per conversation, decided by a free AI model from what the user asked · <span class="range-tag" id="range-tag-topics"></span></p>
+      <p class="mod-sub">One topic per conversation, picked by the AI from a fixed list of 12, based on what the user asked · <span class="range-tag" id="range-tag-topics"></span></p>
+      <p class="an-src"><span><b>Source</b>Yukti conversations</span><span><b>Label</b>topic, by AI</span><span><b>Share =</b>topic ÷ conversations with a real question</span><span><b>Calls, chats, avg call</b>straight from Yukti</span></p>
       <div class="chart-wrap"><canvas id="chart-topics"></canvas></div>
       <div class="table-wrap an-gap">
         <table id="an-topic-table">
@@ -292,7 +302,8 @@
 
     <section class="module an-reveal" id="mod-an-issues">
       <h2>What Goes Wrong</h2>
-      <p class="mod-sub">Problems users ran into, as a share of conversations with a real question. One chat can have several.</p>
+      <p class="mod-sub">Problems users ran into, as a share of conversations with a real question. One conversation can have several, so the bars can add up to more than 100%.</p>
+      <p class="an-src"><span><b>Source</b>Yukti conversations</span><span><b>Label</b>issues, by AI, from a fixed list of 9</span><span><b>Right side</b>which topics each issue shows up in</span></p>
       <div class="two-col">
         <div><h3 class="col-h">Issues</h3><div class="chart-wrap"><canvas id="chart-issues"></canvas></div></div>
         <div><h3 class="col-h">Where issues happen most</h3><div id="an-issue-topics" class="an-list"></div></div>
@@ -302,12 +313,14 @@
     <section class="module an-reveal" id="mod-an-talk">
       <h2>How People Talk</h2>
       <p class="mod-sub">Length, back-and-forth and language, by call and chat.</p>
+      <p class="an-src"><span><b>Call length</b>Yukti's call duration</span><span><b>Turns &amp; messages</b>counted from the conversation</span><span><b>Language</b>label by AI</span></p>
       <div class="an-cards" id="an-talk"></div>
     </section>
 
     <section class="module an-reveal" id="mod-an-who">
       <h2>Who Is Asking</h2>
-      <p class="mod-sub">Estimates only, from what users said (Hindi verb forms, their own date of birth). Never stored per person.</p>
+      <p class="mod-sub">Estimates only. The AI marks gender only from the user's own words (for example Hindi verb endings: “main jaata hoon” = man, “main jaati hoon” = woman) and age only when users give their own birth date or age. Everything else is “unknown”, and the bars show only the conversations where it was clear. Never stored per person.</p>
+      <p class="an-src"><span><b>Source</b>Yukti conversations</span><span><b>Label</b>gender and age group, by AI</span><span><b>Not used</b>names, phone numbers, someone else's birth details</span></p>
       <div class="two-col">
         <div><h3 class="col-h">Gender (estimated)</h3><div id="an-gender" class="an-bars"></div></div>
         <div><h3 class="col-h">Age group (estimated)</h3><div id="an-age" class="an-bars"></div></div>
@@ -316,13 +329,15 @@
 
     <section class="module an-reveal" id="mod-topic-trend">
       <h2>Topic Trend</h2>
-      <p class="mod-sub">Daily share of conversations for the top 6 topics. Shows once 3 or more days are analysed.</p>
+      <p class="mod-sub">Daily share of conversations for the top 6 topics. Shows once 3 or more days are analysed. Hover a day to read the values.</p>
+      <p class="an-src"><span><b>Each point</b>that day's topic ÷ that day's conversations with a real question</span></p>
       <div class="chart-wrap tall"><canvas id="chart-topic-trend"></canvas></div>
     </section>
 
     <section class="module an-reveal" id="mod-topic-table">
       <h2>Topics by Astrologer</h2>
-      <p class="mod-sub">Share of each astrologer's conversations.</p>
+      <p class="mod-sub">For each AI astrologer, how its conversations split across topics. Each column adds up to 100%.</p>
+      <p class="an-src"><span><b>Astrologer</b>from Yukti's record</span><span><b>Topic</b>label by AI</span><span><b>Leaves out</b>conversations with no real question</span></p>
       <div class="table-wrap">
         <table id="topic-table">
           <thead><tr id="topic-thead-row"></tr></thead>

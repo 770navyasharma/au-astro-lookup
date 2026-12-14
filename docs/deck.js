@@ -1,12 +1,13 @@
 // =============================================================================
-// PRESENTATION (first tab): a 7-slide walk-through. Slide 1 is the overview, slides 2-4
+// PRESENTATION (first tab): an 8-slide walk-through. Slide 1 is the overview, slides 2-4
 // are clickable flowcharts of how the system works (data, security, AI), 5-6 are live
-// numbers and 7 hands over to the dashboard. Built from the same Drive data as every
+// numbers, 7 is a clickable tour of the Conversation Insights tab (what every number,
+// chart and table means and where it comes from) and 8 hands over to the dashboard. Built from the same Drive data as every
 // other tab, always App + Web and the latest days, whatever filters are set below.
 // Slides are drawn on a fixed 1600px-wide canvas that is scaled to the screen, so the
 // layout is the same in a small window and in full screen.
 // Keys: ← → (or Space / PgUp / PgDn) step through a flowchart, then move slides;
-// 1-7 jump, F full screen, D dashboard.
+// 1-8 jump, F full screen, D dashboard.
 // =============================================================================
 const Deck = (() => {
   const SLIDES = [
@@ -16,6 +17,7 @@ const Deck = (() => {
     { key: "ai",     label: "AI analyser" },
     { key: "day",    label: "This week" },
     { key: "funnel", label: "Funnel" },
+    { key: "tour",   label: "Reading Insights" },
     { key: "ask",    label: "Over to you" },
   ];
   const TAB_NAME = { pulse: "Daily Check", overview: "Overview", ranking: "Funnel Ranking", trends: "Day-wise Trends",
@@ -490,7 +492,7 @@ const Deck = (() => {
         { n: "check", e: [6], t: "Every answer is checked and remembered",
           d: "Each label is checked against the fixed lists, and anything outside them is thrown out. Good labels are stored against a fingerprint of the conversation id, so the same conversation is never sent to the AI again, even if the job runs twice.",
           ex: gateViz([["✓", "“love_marriage”", "on the list: kept"], ["✕", "“romance”", "not on the list: rejected"]]),
-          tech: "_norm_label() · label_cache keyed by sha1(conversation id)" },
+          tech: "_norm_label() · label_cache keyed by sha256(conversation id)" },
         { n: "limit", e: [9, 10], t: "If Groq is busy or a reply fails",
           d: "Nothing is ever guessed. The job waits, switches model, or stops and lets the next run carry on. A day counts as done only when all its conversations are handled.",
           ex: gateViz([["1", "“too many requests”", "wait, try again"], ["2", "daily limit used up", "next model"], ["3", "all 3 used up / down", "next run continues"], ["!", "fails 3 times", "“could not be analysed”"]]),
@@ -561,7 +563,90 @@ const Deck = (() => {
       </div>`;
   }
 
-  // ---------------------------------------------------------------- 7 data: conversations + hand-off
+
+  // ---------------------------------------------------------------- 7 tour of the Conversation Insights tab
+  // A miniature of the tab: click a part (or press →) to see what it shows, where the data
+  // comes from and how it is worked out. Numbers are live: last 7 days, App + Web.
+  function sTour(m) {
+    const A = m.A, ai = m.ai, has = A && A.total;
+    const P = (n, d) => d ? `${(100 * n / d).toFixed(0)}%` : "—";
+    const g = has ? (A.facet.gender || {}) : {}, gk = (g.male || 0) + (g.female || 0), ga = gk + (g.unknown || 0);
+    const ag = has ? (A.facet.age_group || {}) : {}, ak = ["under_25", "25_34", "35_44", "45_59", "60_plus"].reduce((s2, k) => s2 + (ag[k] || 0), 0), aa = ak + (ag.unknown || 0);
+    const c = has ? A.type.call : { n: 0 }, h = has ? A.type.chat : { n: 0 };
+    const F = { w: 1020, h: 600,
+      nodes: [
+        { id: "src", x: 0, y: 0, w: 300, h: 78, icon: "chat", t: "Where it comes from", s: "Yukti → AI labels → counts", tone: "violet" },
+        { id: "cov", x: 320, y: 0, w: 700, h: 78, icon: "calendar", t: "What this tab is built from", s: "days analysed · could not be read · model", tone: "ink" },
+        { id: "ro", x: 0, y: 96, w: 1020, h: 86, icon: "spark", t: "AI Read-out", s: "headline + 4 cards + suggested fixes", tone: "violet" },
+        { id: "k1", x: 0, y: 200, w: 330, h: 80, icon: "users", t: "Conversations analysed", s: "real question or not", tone: "teal" },
+        { id: "k2", x: 345, y: 200, w: 330, h: 80, icon: "clock", t: "Calls, chats & length", s: "straight from Yukti", tone: "teal" },
+        { id: "k3", x: 690, y: 200, w: 330, h: 80, icon: "alert", t: "Problems & mood", s: "AI labels", tone: "red" },
+        { id: "top", x: 0, y: 298, w: 600, h: 104, icon: "compass", t: "What Users Ask About", s: "chart + table of 12 topics", tone: "violet" },
+        { id: "iss", x: 615, y: 298, w: 405, h: 104, icon: "alert", t: "What Goes Wrong", s: "9 problem types", tone: "red" },
+        { id: "talk", x: 0, y: 420, w: 330, h: 84, icon: "phone", t: "How People Talk", s: "length, turns, language", tone: "teal" },
+        { id: "who", x: 345, y: 420, w: 330, h: 84, icon: "users", t: "Who Is Asking", s: "gender & age, estimated", tone: "amber" },
+        { id: "trd", x: 690, y: 420, w: 330, h: 84, icon: "trend", t: "Topic Trend", s: "top 6 topics, day by day", tone: "ink" },
+        { id: "ast", x: 0, y: 522, w: 1020, h: 78, icon: "robot", t: "Topics by Astrologer", s: "how each AI astrologer's conversations split", tone: "ink" },
+      ],
+      edges: [],
+      steps: [
+        { n: "src", t: "Where every number comes from",
+          d: "The conversations come from Yukti, the same records every other tab counts (test chats removed). Every 2 hours an AI model on Groq's free tier reads each conversation once and fills in 6 labels from fixed lists. The dashboard then simply adds those labels up for the dates you pick. Nobody types numbers in.",
+          ex: chipsViz([[`${ai.done}/${ai.of}`, "days analysed (last 30)"], [has ? fmt(A.total) : "—", "conversations · last 7 days"], ["6", "labels each"], ["0", "conversation text saved"]]),
+          tech: "pull_yukti.py (hide_test=1) → analyser.py → dates[day].analysis in astro-data.json → app.js aggregateAnalysis()" },
+        { n: "cov", t: "“Analysed X of Y days”, and what “not read” means",
+          d: "The top card says how much of your date range the AI has finished. A day counts only once every conversation in it is handled. Green day = analysed, dashed = still waiting, violet = today so far. “No real question” = the user said nothing, only greeted or was testing. “Could not be read” = the AI failed on it 3 times; it is left out, never guessed.",
+          ex: has ? qaViz([["Analysed (7 days)", fmt(A.total)], ["With a real question", `${fmt(A.real)} · ${P(A.real, A.total)}`], ["No real question", fmt(A.noContent)], ["Could not be read", fmt(A.untagged)]]) : "",
+          tech: "untagged = model failed 3 times (MAX_TRIES) · no_content = auto when the user never spoke, or the AI's pick" },
+        { n: "ro", t: "The AI Read-out: who wrote it",
+          d: "The badge tells you. “AI · day read-out” or “AI · 7-day / 30-day read-out”: written by the AI from the counts plus up to 25 random, anonymised Yukti summaries, and told never to name anyone. “From the numbers”: built by the dashboard itself with no AI, for any other date range. The AI can word things loosely, so the charts below hold the exact numbers.",
+          ex: gateViz([["AI", "one analysed day", "AI day read-out"], ["AI", "latest 7 or 30 days", "AI range read-out"], ["=", "any other range", "From the numbers (no AI)"]]),
+          tech: "analyser.day_digests() / write_digest() · app.js composeDigest() for other ranges" },
+        { n: "k1", t: "Conversations analysed",
+          d: "All conversations on the analysed days that got labels, then split in two. Every percentage on the tab is out of the ones with a real question, so empty calls don't water the numbers down.",
+          ex: has ? qaViz([["Analysed", fmt(A.total)], ["With a real question", fmt(A.real)], ["Without", fmt(A.noContent)]]) : "",
+          tech: "A.total, A.real = total − no_content" },
+        { n: "k2", t: "Calls, chats and length: not AI",
+          d: "Call or chat, call duration and the astrologer's name come straight from Yukti's record. The dashboard counts how many times the user spoke and how long their messages are. No AI is involved in these numbers.",
+          ex: has ? qaViz([["Calls · chats (real questions)", `${fmt(c.n)} · ${fmt(h.n)}`], ["Avg call", fmtDuration(c.durN ? c.sec / c.durN : 0)], ["User messages per chat", (h.n ? h.turns / h.n : 0).toFixed(1)]]) : "",
+          tech: "rows[].dur_total / dur_count / turns / user_chars from conversation_record()" },
+        { n: "k3", t: "Problems and mood: AI labels",
+          d: "“Hit a problem” = the AI flagged at least one of 9 problem types (vague or repeated answers, misunderstood, language, call dropped, time ran out, asked the price or for a human, frustrated, trouble with birth details). “Left unhappy” = the AI's read of the user's mood by the end.",
+          ex: has ? qaViz([["Hit a problem", P(A.withIssue, A.real)], ["Most common", A.issues[0] ? A.il(A.issues[0][0]) : "—"], ["Left unhappy", P(A.neg, A.real)]]) : "",
+          tech: "analyser.ISSUES (9) · SENTIMENTS positive / neutral / negative" },
+        { n: "top", t: "What Users Ask About",
+          d: "The AI picks ONE topic per conversation from 12 fixed ones. Bar = topic ÷ conversations with a real question. The table adds calls and chats, the app vs web split, average call length, how often users spoke, and the problem and unhappy rates per topic. Red cells are at least 30% above the range average (topics with 20+ conversations).",
+          ex: has ? qaViz(A.ranked.slice(0, 4).map(([k, t]) => [A.tl(k), `${P(t.n, A.real)} · ${fmt(t.n)}`])) : "",
+          tech: "analyser.TOPICS (12) · app.js anTopics()" },
+        { n: "iss", t: "What Goes Wrong",
+          d: "Each bar is one problem type as a share of conversations with a real question. One conversation can have several problems, so bars can add up to more than 100%. The list beside it shows which topics each problem shows up in most.",
+          ex: has && A.issues.length ? qaViz(A.issues.slice(0, 3).map(([k, v]) => [A.il(k), `${P(v, A.real)} · ${fmt(v)}`])) : "",
+          tech: "facets kind=issue · issueTopic" },
+        { n: "talk", t: "How People Talk",
+          d: "Average call length (from Yukti), how many times the user spoke, average chat length, which topics get the longest calls and the most back-and-forth, and the language mix (Hindi, Hinglish, English, other), which is an AI label.",
+          ex: "", tech: "app.js anTalk() · facets kind=language" },
+        { n: "who", t: "Who Is Asking: how gender and age are worked out",
+          d: "Only from the user's own words. Gender: Hindi verb endings (“main jaata hoon” = man, “main jaati hoon” = woman) or the user saying it. Asking about a husband or wife does NOT count. Age group: only when users give their own birth date or age; the AI works out the group using the current year. Someone else's birth details don't count. Everything else is “unknown”, and the bars show only the conversations where it was clear.",
+          ex: has ? qaViz([["Gender clear in", `${P(gk, ga)} of conversations`], ["Age clear in", `${P(ak, aa)} of conversations`], ["Rule", "if unsure → unknown"]]) : "",
+          tech: "SYSTEM_PROMPT gender / age_group rules · GENDERS · AGES" },
+        { n: "trd", t: "Topic Trend",
+          d: "One line per top-6 topic: each point is that day's topic share out of that day's conversations with a real question. It appears once 3 or more days are analysed. Hover any day to read the values.",
+          ex: "", tech: "app.js anTrend()" },
+        { n: "ast", t: "Topics by Astrologer",
+          d: "One column per AI astrologer (name from Yukti), showing how its conversations split across topics. Each column adds up to 100%, so you can compare astrologers of different sizes.",
+          ex: has ? qaViz(m.astros.slice(0, 3).map(a => [a.name, `${fmt(a.n)} calls + chats · 7 days`])) : "",
+          tech: "app.js anAstro()" },
+        { n: "src", t: "What to keep in mind",
+          d: "These are AI labels, and no person checks each one. The AI reads Yukti's summary plus the first 500 and last 300 characters of each conversation, not every word of very long ones. Free Groq limits mean three models share the work. Days still waiting are left out, never filled in. “Unknown” is used whenever a cue isn't clear.",
+          ex: keepViz(["counts per topic / problem / mood", "the model's name"], ["conversation text", "names, phone numbers", "per-person labels"]),
+          tech: "HEAD_CHARS 500 · TAIL_CHARS 300 · summary ≤ 400 chars · models gpt-oss-120b → qwen3.8-27b → gpt-oss-20b" },
+      ] };
+    return `${head("07", "spark", "Reading Conversation Insights", `What every number on the <span class="vio">Insights tab</span> means.`,
+        badge(1, `${ai.done}/${ai.of}`, "days analysed (30)") + badge(2, has ? num(A.total) : "—", "conversations · 7 days") + badge(3, "6", "AI labels each"))}
+      ${rv(4, flow("tour", F), "dk-flow-wrap")}`;
+  }
+
+  // ---------------------------------------------------------------- 8 data: conversations + hand-off
   function sAsk(m) {
     const A = m.A, tabs = [["pulse", "sun"], ["overview", "users"], ["ranking", "funnel"], ["trends", "trend"], ["ep-deep", "door"], ["analyser", "spark"], ["method", "lock"]];
     const tiles = `<div class="dk-tabs">${tabs.map((t, i) => `<button type="button" class="dk-tab rv" style="--i:${i + 8}" data-go="${t[0]}">${ic(t[1])}<b>${esc(TAB_NAME[t[0]])}</b><span class="dk-arrow">→</span></button>`).join("")}</div>`;
@@ -575,7 +660,7 @@ const Deck = (() => {
         ${rv(5, `<div class="dk-rings">${ring("had a real question", pct(A.real, A.total), "#6B4EFF")}${ring("hit a problem", pct(A.withIssue, A.real), "#B45309")}${ring("left unhappy", pct(A.neg, A.real), "#C8102E")}</div>`)}`;
     }
     const t0 = A && A.ranked[0];
-    return `${head("07", "compass", "The numbers · and over to the dashboard", t0 ? `Most asked: <span class="vio">${esc(A.tl(t0[0]))}</span>. Now, the live dashboard.` : "Now, the live dashboard.")}
+    return `${head("08", "compass", "The numbers · and over to the dashboard", t0 ? `Most asked: <span class="vio">${esc(A.tl(t0[0]))}</span>. Now, the live dashboard.` : "Now, the live dashboard.")}
       <div class="dk-body g-ask">
         <div class="dk-ask-l">${left}</div>
         <div class="dk-ask-r">${rv(7, `<p class="dk-ph">Jump straight to a view</p>`)}${tiles}${rv(15, `<button type="button" class="dk-enter" data-go="pulse">Enter the dashboard <span class="dk-chev"><i></i><i></i><i></i></span></button>`)}</div>
@@ -584,7 +669,7 @@ const Deck = (() => {
 
 
 
-  const RENDER = { cover: sCover, pipe: sPipe, secure: sSecure, ai: sAI, day: sDay, funnel: sFunnel, ask: sAsk };
+  const RENDER = { cover: sCover, pipe: sPipe, secure: sSecure, ai: sAI, day: sDay, funnel: sFunnel, tour: sTour, ask: sAsk };
 
   // ---------------------------------------------------------------- canvas: one layout, any screen
   // Slides are laid out on a 1600px-wide canvas whose height follows the screen's shape
