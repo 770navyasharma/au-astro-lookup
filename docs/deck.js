@@ -262,7 +262,6 @@ const Deck = (() => {
     const det = document.getElementById(`${id}-detail`);
     det.innerHTML = `<p class="fl-k">Step ${k + 1} of ${F.steps.length}</p><h3>${s.t}</h3><p class="fl-d">${s.d}</p>
       ${s.ex ? `<div class="fl-ex">${s.ex}</div>` : ""}${s.viz || ""}
-      ${s.tech ? `<p class="fl-tech"><b>For the tech team</b>${esc(s.tech)}</p>` : ""}
       <p class="fl-hint">${k < F.steps.length - 1 ? `→ next: ${esc(F.steps[k + 1].t.replace(/<[^>]+>/g, ""))}` : "→ next slide"}</p>`;
     det.classList.remove("pop"); void det.offsetWidth; det.classList.add("pop");
   }
@@ -328,7 +327,7 @@ const Deck = (() => {
 
   // ---------------------------------------------------------------- 2 pipeline
   // Each step: t = title, d = what happens in plain words, ex = a concrete example,
-  // tech = one line for the tech team (file / function names).
+  // tech = file / function names, kept here as notes for whoever maintains the deck (not shown on screen).
   function sPipe(m) {
     const ex = m.sample, y = ex.yukti || {};
     const F = { w: 1020, h: 600,

@@ -477,7 +477,7 @@ body.deck-on .deck-return{display:none}
 .deck.dk-narrow .fl-lane span{font-size:11px}
 .deck.dk-narrow .fl-root{width:100%}
 
-/* ---- flowchart detail: plain words + a concrete example + one line for the tech team ---- */
+/* ---- flowchart detail: plain words + a concrete example ---- */
 .fl-root{grid-template-columns:minmax(0,1fr) 500px}
 .fl-detail{gap:12px}
 .fl-detail h3{font-size:28px}
