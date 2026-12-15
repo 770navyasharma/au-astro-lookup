@@ -7,8 +7,15 @@ Google Drive bridge for the GitHub Action.
   python scripts/drive_sync.py plan      # work out which days are missing in Drive (auto catch-up)
                                          # and from which day to re-pull Yukti (last 30 days)
 
+Signs in to Google WITHOUT a stored key: the workflow's "google-github-actions/auth" step
+trades GitHub's short-lived sign-in token (valid for one run, only for this repository) for a
+short-lived Google token of the robot account (Workload Identity Federation). Nothing secret
+is kept in GitHub. The old JSON key (GDRIVE_SA_KEY) still works as a fallback until it is
+deleted.
+
 Needs env:
-  GDRIVE_SA_KEY          service-account JSON key (GitHub secret, the only key kept there)
+  GOOGLE_APPLICATION_CREDENTIALS  set by the auth step (keyless), or
+  GDRIVE_SA_KEY          old service-account JSON key (fallback only)
   DRIVE_CONFIG_FILE_ID   id of astro-config.json in Drive (flat {"PINOT_PASSWORD": "...", ...})
   DRIVE_DATA_FILE_ID     id of astro-data.json in Drive ({"dates": {"YYYY-MM-DD": {...}}})
 
@@ -21,6 +28,7 @@ import os
 import sys
 from pathlib import Path
 
+import google.auth
 from google.oauth2 import service_account
 from google.auth.transport.requests import AuthorizedSession
 
@@ -30,11 +38,19 @@ DATA_DIR = Path(os.environ["SNAPSHOT_DIR"]) if os.environ.get("SNAPSHOT_DIR") el
 API = "https://www.googleapis.com"
 
 
+SCOPES = ["https://www.googleapis.com/auth/drive"]
+
+
 def session() -> AuthorizedSession:
-    info = json.loads(os.environ["GDRIVE_SA_KEY"])
-    creds = service_account.Credentials.from_service_account_info(
-        info, scopes=["https://www.googleapis.com/auth/drive"]
-    )
+    if os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"):
+        # keyless: short-lived token, refreshed automatically for the length of the run
+        creds, _ = google.auth.default(scopes=SCOPES)
+    elif os.environ.get("GDRIVE_SA_KEY"):
+        creds = service_account.Credentials.from_service_account_info(
+            json.loads(os.environ["GDRIVE_SA_KEY"]), scopes=SCOPES)
+    else:
+        sys.exit("No Google sign-in: set up keyless sign-in (repo variables GCP_WIF_PROVIDER and "
+                 "GCP_SERVICE_ACCOUNT) or the old GDRIVE_SA_KEY secret")
     return AuthorizedSession(creds)
 
 

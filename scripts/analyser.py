@@ -11,11 +11,14 @@ Works with any OpenAI-compatible chat endpoint:
   - Gemini API, paid tier (supported, not used: needs billing; free-tier prompts are used by Google):
     LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
     LLM_MODELS=gemini-3.5-flash-lite, LLM_API_KEY from aistudio.google.com
-  - Groq free tier (default, in use): LLM_API_KEY from console.groq.com, no card needed.
-    Groq keeps no inference data by default.
-  - Ollama (inside a GitHub Action or on a Mac): LLM_BASE_URL=http://localhost:11434/v1
-Env (from astro-config.json in Drive):
-  LLM_API_KEY     Groq key (not needed for Ollama)
+  - Private model inside the job (default, in use): the workflow starts Ollama on the
+    GitHub runner itself and loads an open model (AI_MODEL repo variable, default gemma3:4b).
+    Conversation text never leaves the job: no outside AI company receives it, no key needed.
+    LLM_BASE_URL=http://localhost:11434/v1
+  - Groq free tier (old setup, fallback only): LLM_API_KEY from console.groq.com.
+  - The same local setup works on a company server: point LLM_BASE_URL at it.
+Env (set by the workflow, or from astro-config.json in Drive):
+  LLM_API_KEY     Groq key (not needed for a local model)
   LLM_BASE_URL    default https://api.groq.com/openai/v1
   LLM_MODELS      comma-separated, tried in order; when one uses up its daily free
                   allowance the next is used.
@@ -32,9 +35,13 @@ import requests
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://api.groq.com/openai/v1").rstrip("/")
 LLM_MODELS = [m.strip() for m in os.environ.get(
     "LLM_MODELS", "openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b").split(",") if m.strip()]
-BATCH_SIZE = int(os.environ.get("LLM_BATCH", "10"))
 _PAID = "googleapis.com" in LLM_BASE_URL   # Gemini paid tier: high per-minute limits, reads more of each chat
-MIN_GAP_SEC = float(os.environ.get("LLM_MIN_GAP_SEC", "1" if _PAID else "8"))   # pacing per model (free tokens/minute)
+# A model running on this machine (Ollama): no limits to pace for, but slow on CPU, so calls
+# get a long timeout. JSON schema is enforced by Ollama itself.
+LOCAL = any(h in LLM_BASE_URL for h in ("localhost", "127.0.0.1")) or os.environ.get("LLM_LOCAL") == "1"
+MIN_GAP_SEC = float(os.environ.get("LLM_MIN_GAP_SEC", "1" if _PAID else "0" if LOCAL else "8"))   # pacing per model (free tokens/minute)
+BATCH_SIZE = int(os.environ.get("LLM_BATCH", "5" if LOCAL else "10"))
+TIMEOUT_SEC = float(os.environ.get("LLM_TIMEOUT_SEC", "900" if LOCAL else "180"))
 # Free tiers cap tokens per day, so each chat is kept short: Yukti's summary plus the
 # start and end of the chat (where the question and any problem usually show).
 # With a paid model set LLM_HEAD_CHARS / LLM_TAIL_CHARS higher so it reads (nearly) the whole chat.
@@ -169,14 +176,16 @@ class LLM:
     def _payload(self, model: str, prompt: str, user: str, max_tokens: int, schema: dict = None) -> dict:
         m = model.lower()
         fmt = {"type": "json_object"}
-        if "gemini" in m and schema and model not in self.no_schema:
-            # Gemini enforces the schema itself, so answers can't drift outside the allowed labels
+        if ("gemini" in m or LOCAL) and schema and model not in self.no_schema:
+            # Gemini and Ollama enforce the schema themselves, so answers can't drift outside the allowed labels
             fmt = {"type": "json_schema", "json_schema": {"name": "answer", "schema": schema}}
         p = {"model": model, "temperature": 0, "max_tokens": max_tokens, "response_format": fmt,
              "messages": [{"role": "system", "content": prompt}, {"role": "user", "content": user}]}
         # Thinking models spend output tokens on reasoning first, which cut the JSON short (400
         # json_validate_failed on Groq). Labelling needs little thought, so keep it short and hidden.
-        if model not in self.no_reasoning_params:
+        if LOCAL:
+            pass   # context size is set on the Ollama server (OLLAMA_CONTEXT_LENGTH in the workflow)
+        elif model not in self.no_reasoning_params:
             if "gemini" in m:
                 p.update(reasoning_effort="low")   # thinking is billed as output; labelling needs little
             elif "gpt-oss" in m:
@@ -196,7 +205,7 @@ class LLM:
                 time.sleep(gap)
             self.last_call[model] = time.time()
             try:
-                r = self.s.post(f"{LLM_BASE_URL}/chat/completions", timeout=180,
+                r = self.s.post(f"{LLM_BASE_URL}/chat/completions", timeout=TIMEOUT_SEC,
                                 json=self._payload(model, prompt, user, budget, schema))
             except requests.RequestException as e:
                 print(f"  {model}: {type(e).__name__}, retrying")

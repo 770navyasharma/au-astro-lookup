@@ -12,7 +12,7 @@ Each run:
 Free-tier limits simply pause the work; the next run carries on.
 
   python scripts/analyse_job.py
-Env: GDRIVE_SA_KEY, DRIVE_DATA_FILE_ID, LLM_* (see analyser.py)
+Env: Google sign-in (see drive_sync.py), DRIVE_DATA_FILE_ID, LLM_* (see analyser.py)
 """
 import datetime as dt
 import hashlib

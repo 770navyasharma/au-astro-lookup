@@ -84,10 +84,12 @@ frontend reads that file with the signed-in user's Google token.
   `astro-data.json` is shared with can read data; Google enforces this, not the browser.
 - **Data:** `astro-data.json` in Navya's Drive, shared with allowed emails (Viewer) and the
   service account (Editor). Never committed; `docs/data/` is git-ignored.
-- **Pinot / Yukti / LLM keys:** `astro-config.json` in Drive, shared only with the service account.
-  Conversation Analyser needs a free Groq key as `LLM_API_KEY` (console.groq.com, no card; Groq
-  keeps no inference data). Optional: `LLM_MODELS` (comma list, tried in order), or `LLM_BASE_URL`
-  for any OpenAI-compatible server (Ollama; the Gemini API paid tier is supported too, but not used).
+- **Pinot / Yukti keys:** `astro-config.json` in Drive, shared only with the service account.
+- **Conversation Analyser AI:** an open model (`AI_MODEL` repo variable, default `gemma3:4b`) runs
+  inside the job itself via Ollama on the GitHub machine, listening on 127.0.0.1 only. Conversation
+  text never goes to an outside AI company and no AI key is needed. Fallback: repo variable
+  `AI_ENGINE=groq` uses the old Groq free setup (`LLM_API_KEY` in `astro-config.json`). The same
+  code works with a model on a company server: set `LLM_BASE_URL` to it.
 - **2-hourly job (`Hourly Pulse + Conversation Analysis`):** started every 2 hours by the
   `Analyser timer` workflow (GitHub skips most cron slots, so the timer keeps its own loop; cron is
   a backup). It only does work once 2 hours have passed since the last run, and starts the next run
@@ -95,8 +97,48 @@ frontend reads that file with the signed-in user's Google token.
   tab, labels each new Yukti chat once (topic, issues, mood, language, estimated gender/age) and back-fills
   older days as the free allowance permits. Only counts and AI read-outs are saved to Drive; no
   conversation text, names, phone numbers or ids.
-- **GitHub secrets:** only `GDRIVE_SA_KEY`, `DRIVE_CONFIG_FILE_ID`, `DRIVE_DATA_FILE_ID`.
+- **Google sign-in for the jobs is keyless** (Workload Identity Federation): each run gets a
+  short-lived token that Google accepts only from this repository (by repository id and owner id)
+  and only for scheduled or hand-started runs, never from pull requests. No key is stored in GitHub.
+  Repo **variables** (not secrets): `GCP_WIF_PROVIDER`, `GCP_SERVICE_ACCOUNT`, `DRIVE_DATA_FILE_ID`,
+  `DRIVE_CONFIG_FILE_ID`. The old `GDRIVE_SA_KEY` secret is only a fallback until it is deleted.
+  One-time setup: see "Keyless Google sign-in setup" below.
 - **Public config:** `docs/config.js` holds the OAuth client ID and Drive file ID (not secrets).
+
+## Keyless Google sign-in setup (one time, ~15 minutes)
+
+1. Open https://console.cloud.google.com/?cloudshell=true signed in as the owner of the
+   `astro-lookup` Google Cloud project, and paste this into the Cloud Shell box at the bottom:
+
+```bash
+PROJECT_ID=astro-lookup
+SA=astro-lookup@astro-lookup.iam.gserviceaccount.com
+REPO_ID=1462526801      # 770navyasharma/au-astro-lookup
+OWNER_ID=115488727      # 770navyasharma
+gcloud config set project $PROJECT_ID
+gcloud services enable iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com
+gcloud iam workload-identity-pools create github --location=global --display-name="GitHub Actions"
+gcloud iam workload-identity-pools providers create-oidc au-astro-lookup \
+  --location=global --workload-identity-pool=github --display-name="au-astro-lookup" \
+  --issuer-uri="https://token.actions.githubusercontent.com" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.repository_owner_id=assertion.repository_owner_id,attribute.event_name=assertion.event_name" \
+  --attribute-condition="assertion.repository_id=='$REPO_ID' && assertion.repository_owner_id=='$OWNER_ID' && assertion.event_name in ['schedule','workflow_dispatch']"
+PROJECT_NUMBER=$(gcloud projects describe $PROJECT_ID --format='value(projectNumber)')
+gcloud iam service-accounts add-iam-policy-binding $SA --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/attribute.repository_id/$REPO_ID"
+echo; echo "GCP_WIF_PROVIDER    = projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/providers/au-astro-lookup"
+echo "GCP_SERVICE_ACCOUNT = $SA"
+```
+
+2. GitHub repo > Settings > Secrets and variables > Actions > **Variables** tab > New repository
+   variable, four times: `GCP_WIF_PROVIDER` and `GCP_SERVICE_ACCOUNT` (the two lines printed above),
+   `DRIVE_DATA_FILE_ID` and `DRIVE_CONFIG_FILE_ID` (same values as the old secrets).
+3. Run "Daily Snapshot" and "Hourly Pulse + Conversation Analysis" by hand. In the log, the step
+   "Sign in to Google without a stored key" must be green.
+4. Then remove the old key for good: delete the `GDRIVE_SA_KEY`, `DRIVE_DATA_FILE_ID` and
+   `DRIVE_CONFIG_FILE_ID` **secrets** in GitHub, and in Google Cloud > IAM & Admin > Service accounts >
+   astro-lookup > Keys, delete the JSON key. Also delete `LLM_API_KEY` from `astro-config.json` and the
+   key in console.groq.com.
 
 ## Known caveats
 

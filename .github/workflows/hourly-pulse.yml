@@ -21,6 +21,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write            # keyless Google sign-in (Workload Identity Federation)
   actions: write             # to start the next run itself when back-fill time ran out
 
 concurrency:
@@ -30,9 +31,15 @@ concurrency:
 jobs:
   live:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 70
     env:
       EVERY_HOURS: "2"
+      # Which AI reads the conversations. "local" (default): an open model runs on this
+      # GitHub machine via Ollama, so conversation text never goes to an outside AI company.
+      # Set repo variable AI_ENGINE=groq to fall back to the old Groq setup.
+      AI_ENGINE: ${{ vars.AI_ENGINE || 'local' }}
+      AI_MODEL: ${{ vars.AI_MODEL || 'gemma3:4b' }}
+      ANALYSE_RUN_MINUTES: "40"
     steps:
       - uses: actions/checkout@v4
 
@@ -43,11 +50,18 @@ jobs:
 
       - run: pip install -r requirements.txt
 
+      - name: Sign in to Google without a stored key (short-lived, this repository only)
+        if: ${{ vars.GCP_WIF_PROVIDER != '' }}
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
       - name: Is a run due? (2 hours since the last one)
         id: due
         env:
-          GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}
-          DRIVE_DATA_FILE_ID: ${{ secrets.DRIVE_DATA_FILE_ID }}
+          GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}   # old key, fallback until deleted
+          DRIVE_DATA_FILE_ID: ${{ vars.DRIVE_DATA_FILE_ID || secrets.DRIVE_DATA_FILE_ID }}
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.force }}" != "false" ]; then
             echo "Started by hand: running now"; echo "due=true" >> "$GITHUB_OUTPUT"
@@ -58,16 +72,42 @@ jobs:
       - name: Load keys from Google Drive
         if: steps.due.outputs.due == 'true'
         env:
-          GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}
-          DRIVE_CONFIG_FILE_ID: ${{ secrets.DRIVE_CONFIG_FILE_ID }}
+          GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}   # old key, fallback until deleted
+          DRIVE_CONFIG_FILE_ID: ${{ vars.DRIVE_CONFIG_FILE_ID || secrets.DRIVE_CONFIG_FILE_ID }}
         run: python scripts/drive_sync.py secrets
+
+      - name: Keep the AI model between runs (download once)
+        if: steps.due.outputs.due == 'true' && env.AI_ENGINE == 'local'
+        uses: actions/cache@v4
+        with:
+          path: ~/.ollama/models
+          key: ollama-${{ env.AI_MODEL }}
+
+      - name: Start the private AI model on this machine (nothing leaves the job)
+        if: steps.due.outputs.due == 'true' && env.AI_ENGINE == 'local'
+        run: |
+          mkdir -p ~/.ollama/models
+          # listens on this machine only (127.0.0.1); no outside AI service is called
+          docker run -d --name ollama -p 127.0.0.1:11434:11434 \
+            -v ~/.ollama/models:/root/.ollama/models \
+            -e OLLAMA_CONTEXT_LENGTH=8192 -e OLLAMA_KEEP_ALIVE=-1 -e OLLAMA_NUM_PARALLEL=1 \
+            ollama/ollama
+          for i in $(seq 60); do curl -sf http://127.0.0.1:11434/api/version && break; sleep 2; done
+          docker exec ollama ollama pull "$AI_MODEL"
+          sudo chmod -R a+rX ~/.ollama   # let the cache step read the downloaded model
+          {
+            echo "LLM_BASE_URL=http://127.0.0.1:11434/v1"
+            echo "LLM_MODELS=$AI_MODEL"
+            echo "LLM_API_KEY="
+          } >> "$GITHUB_ENV"
+          echo "Private model $AI_MODEL ready"
 
       - name: Today's running totals + analyse conversations
         id: job
         if: steps.due.outputs.due == 'true'
         env:
-          GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}
-          DRIVE_DATA_FILE_ID: ${{ secrets.DRIVE_DATA_FILE_ID }}
+          GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}   # old key, fallback until deleted
+          DRIVE_DATA_FILE_ID: ${{ vars.DRIVE_DATA_FILE_ID || secrets.DRIVE_DATA_FILE_ID }}
         run: python scripts/analyse_job.py
 
       - name: Older days still missing and time ran out? Start the next run now

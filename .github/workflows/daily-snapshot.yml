@@ -30,6 +30,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write            # keyless Google sign-in (Workload Identity Federation)
 
 concurrency:
   group: "snapshot"
@@ -55,17 +56,24 @@ jobs:
         # This job has read-only repo permission and no commit/push step.
         run: echo "SNAPSHOT_DIR=$RUNNER_TEMP/snapshots" >> "$GITHUB_ENV"
 
+      - name: Sign in to Google without a stored key (short-lived, this repository only)
+        if: ${{ vars.GCP_WIF_PROVIDER != '' }}
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
       - name: Load Pinot/Yukti keys from Google Drive
         env:
-          GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}
-          DRIVE_CONFIG_FILE_ID: ${{ secrets.DRIVE_CONFIG_FILE_ID }}
+          GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}   # old key, fallback until deleted
+          DRIVE_CONFIG_FILE_ID: ${{ vars.DRIVE_CONFIG_FILE_ID || secrets.DRIVE_CONFIG_FILE_ID }}
         run: python scripts/drive_sync.py secrets
 
       - name: Find missing days in Drive
         id: plan
         env:
-          GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}
-          DRIVE_DATA_FILE_ID: ${{ secrets.DRIVE_DATA_FILE_ID }}
+          GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}   # old key, fallback until deleted
+          DRIVE_DATA_FILE_ID: ${{ vars.DRIVE_DATA_FILE_ID || secrets.DRIVE_DATA_FILE_ID }}
         run: python scripts/drive_sync.py plan
 
       - name: Run snapshot
@@ -93,8 +101,8 @@ jobs:
       - name: Save snapshots to Google Drive
         if: ${{ github.event_name == 'workflow_dispatch' || steps.plan.outputs.start != '' }}
         env:
-          GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}
-          DRIVE_DATA_FILE_ID: ${{ secrets.DRIVE_DATA_FILE_ID }}
+          GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}   # old key, fallback until deleted
+          DRIVE_DATA_FILE_ID: ${{ vars.DRIVE_DATA_FILE_ID || secrets.DRIVE_DATA_FILE_ID }}
         run: |
           python scripts/drive_sync.py push
           rm -rf "$SNAPSHOT_DIR"
