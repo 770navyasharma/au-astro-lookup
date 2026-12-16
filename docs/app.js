@@ -105,6 +105,45 @@ function toggleTheme() { setTheme(currentTheme() === "light" ? "dark" : "light")
 // =============================================================================
 const CFG = window.ASTRO_CONFIG || {};
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
+// DATA_API_URL set: plain "Sign in with Google" (name + email only, no Drive permission screen).
+// The page sends Google's sign-in token to our private Google Apps Script, which checks the
+// email against who astro-data.json is shared with in Drive and returns the numbers straight
+// from Google. GitHub only serves this page's code; no data ever passes through it.
+const API_MODE = !!CFG.DATA_API_URL;
+function jwtPayload(t) {
+  try { const b = t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"); return JSON.parse(decodeURIComponent(escape(atob(b)))); } catch { return {}; }
+}
+async function apiFetch(file) {
+  const r = await fetch(CFG.DATA_API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ token: accessToken, file }), cache: "no-store", redirect: "follow" });
+  if (!r.ok) throw new Error(`Could not reach the data service (${r.status}).`);
+  return r.json();
+}
+let gisReady = false;
+function initGis() {
+  if (gisReady) return true;
+  if (!window.google || !google.accounts || !google.accounts.id) return false;
+  google.accounts.id.initialize({
+    client_id: CFG.GOOGLE_CLIENT_ID, auto_select: true, cancel_on_tap_outside: false, use_fedcm_for_prompt: true,
+    callback: async (resp) => {
+      if (!resp || !resp.credential) { showGate("Sign-in cancelled or failed."); return; }
+      const p = jwtPayload(resp.credential);
+      accessToken = resp.credential;
+      tokenExp = (Number(p.exp) || 0) * 1000 - 120e3;   // 2 min early
+      userEmail = p.email || null;
+      saveSession();
+      await startWithToken(false);
+    },
+  });
+  const box = document.getElementById("gate-gis");
+  if (box) google.accounts.id.renderButton(box, { theme: "filled_black", size: "large", shape: "pill", text: "signin_with", width: 280 });
+  gisReady = true;
+  return true;
+}
+function whenGis(fn) {
+  if (initGis()) { fn(); return; }
+  let n = 0; const t = setInterval(() => { if (initGis() || ++n > 100) { clearInterval(t); if (gisReady) fn(); } }, 100);
+}
 let accessToken = null;
 let tokenClient = null;
 
@@ -141,6 +180,10 @@ function savedHint() {
 function tokenValid() { return accessToken && Date.now() < tokenExp; }
 function updateGateButton() {
   const btn = document.getElementById("gate-google"), hint = savedHint();
+  if (API_MODE) {
+    if (btn) btn.classList.add("hidden");
+    const gis = document.getElementById("gate-gis"); if (gis) gis.classList.remove("hidden");
+  }
   if (btn) btn.textContent = hint ? `Continue as ${hint}` : "Sign in with Google";
   const sub = document.querySelector(".gate-sub");
   if (sub) sub.textContent = hint ? "Your Google session ended after an hour. One click to continue." : "Sign in to continue";
@@ -163,7 +206,10 @@ let expiryTimer = null;
 function scheduleExpiry() {
   clearTimeout(expiryTimer);
   // When the hour is up, ask for one click instead of failing quietly on the next refresh.
-  expiryTimer = setTimeout(() => { accessToken = null; clearSession(false); updateGateButton(); showGate(""); }, Math.max(0, tokenExp - Date.now()));
+  expiryTimer = setTimeout(() => {
+    accessToken = null; clearSession(false); updateGateButton(); showGate("");
+    if (API_MODE) whenGis(() => google.accounts.id.prompt());   // usually signs straight back in
+  }, Math.max(0, tokenExp - Date.now()));
 }
 function initGoogle() {
   if (!window.google || !google.accounts || !google.accounts.oauth2) return false;
@@ -202,7 +248,8 @@ function resumeSession() {
 
 window.addEventListener("DOMContentLoaded", () => {
   updateGateButton();
-  resumeSession();
+  const resumed = resumeSession();
+  if (API_MODE) whenGis(() => { if (!resumed && savedHint()) google.accounts.id.prompt(); });
   const btn = document.getElementById("gate-google");
   if (btn) btn.addEventListener("click", () => {
     if (!tokenClient && !initGoogle()) { showGate("Google sign-in is still loading, try again."); return; }
@@ -211,7 +258,8 @@ window.addEventListener("DOMContentLoaded", () => {
   });
   const logout = document.getElementById("logout-btn");
   if (logout) logout.addEventListener("click", () => {
-    if (accessToken && window.google) google.accounts.oauth2.revoke(accessToken, () => {});
+    if (API_MODE) { if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect(); }
+    else if (accessToken && window.google) google.accounts.oauth2.revoke(accessToken, () => {});
     accessToken = null; tokenExp = 0; userEmail = null; clearTimeout(expiryTimer);
     clearSession(true); state.store = null; state.cache.clear();
     updateGateButton();
@@ -227,6 +275,13 @@ window.addEventListener("DOMContentLoaded", () => {
 // DATA
 // =============================================================================
 async function loadStore() {
+  if (API_MODE) {
+    const d = await apiFetch("data");
+    if (d.status === 403) throw new Error(`This Google account${d.email ? ` (${d.email})` : ""} does not have access to the dashboard data. Ask the owner to share astro-data.json with it.`);
+    if (d.status === 401) throw new Error("Your sign-in expired. Sign in again.");
+    if (d.status !== 200) throw new Error(d.error || "Could not load the data.");
+    return JSON.parse(d.body);
+  }
   const r = await fetch(
     `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(CFG.DRIVE_DATA_FILE_ID)}?alt=media&supportsAllDrives=true`,
     { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
@@ -909,7 +964,7 @@ async function renderReadout(d, meta, dayList, run) {
   const src = document.getElementById("an-readout-src");
   if (src) src.innerHTML = meta.numbers
     ? `<span><b>Written by</b>the dashboard itself, from the counts below (no AI)</span><span><b>Why</b>an AI-written read-out exists only for a single analysed day or the latest 7 or 30 analysed days</span>`
-    : `<span><b>Written by</b>AI (${escapeHtml(d.model || state.anModel || "Groq")})</span><span><b>From</b>the counts below + up to 25 random, anonymised Yukti summaries</span><span><b>Check</b>it can word things loosely: the charts below are the exact numbers</span>`;
+    : `<span><b>Written by</b>AI (${escapeHtml(d.model || state.anModel || "Gemini")})</span><span><b>From</b>the counts below + up to 25 random, anonymised Yukti summaries</span><span><b>Check</b>it can word things loosely: the charts below are the exact numbers</span>`;
   body.innerHTML = "";
   const hero = document.createElement("div"); hero.className = "an-hero";
   hero.innerHTML = `${anIc("spark")}<div><span class="an-hero-k">The one thing to know</span><p class="an-headline"></p></div>`;
@@ -968,7 +1023,7 @@ function anCoverage(A, blocks) {
     { k: "No real question", v: fmt(A.noContent), s: "user said nothing, only greeted or was testing" },
     { k: "Could not be read", v: fmt(A.untagged), s: A.untagged ? "the AI failed 3 times; left out, never guessed (app + web)" : "every conversation got labels" },
     { k: A.models && A.models.size > 1 ? "Read by (AI models)" : "Read by (AI model)", v: `<span class="an-model">${escapeHtml(A.models && A.models.size ? [...A.models].map(x => x.split("/").pop()).join("\n") : "—")}</span>`,
-      s: "Groq free tier · when one model's free daily limit runs out the next takes over · only counts are saved" },
+      s: "Free Gemini API · when Flash-Lite's free daily limit runs out Gemma takes over · days read before the move to Google show Groq's models · only counts are saved" },
   ];
   grid.innerHTML = cards.map((c, i) => `<div class="an-cov-card" style="--i:${i}"><span class="k">${c.k}</span><span class="v">${c.v}</span><span class="s">${c.s}</span></div>`).join("");
   const sd = d => { const x = parseYMD(d); return `${x.getDate()} ${MONTH[x.getMonth()].slice(0, 3)}`; };
@@ -1122,7 +1177,7 @@ async function runAnalyser(animate) {
     }
     if (!A.total) {
       reveal.forEach(el => el.classList.remove("pending"));
-      setStatus("stale", "No analysed conversations for this range yet", "Runs every 2 hours once LLM_API_KEY (free Groq key) is in astro-config.json");
+      setStatus("stale", "No analysed conversations for this range yet", "Runs every 2 hours once the Gemini key (LLM_API_KEY) is in the jobs' Script properties");
       document.getElementById("an-readout-body").innerHTML = `<div class="an-empty">Nothing to read out yet.</div>`;
       document.getElementById("an-readout-badge").textContent = "";
       document.getElementById("an-readout-sub").textContent = "";
@@ -1723,9 +1778,15 @@ async function loadMethod() {
   if (!tokenValid()) { box.innerHTML = `<p class="muted">Sign in again to open this section.</p>`; return; }
   methodLoading = true;
   try {
-    const r = await fetch(
-      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(CFG.METHOD_FILE_ID)}?alt=media&supportsAllDrives=true`,
-      { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
+    let r;
+    if (API_MODE) {
+      const d = await apiFetch("method");
+      r = { status: d.status === 401 ? 403 : d.status, ok: d.status === 200, text: async () => d.body || "" };
+    } else {
+      r = await fetch(
+        `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(CFG.METHOD_FILE_ID)}?alt=media&supportsAllDrives=true`,
+        { headers: { Authorization: `Bearer ${accessToken}` }, cache: "no-store" });
+    }
     if (r.status === 403 || r.status === 404) {
       lock.classList.add("denied");
       box.innerHTML = `<p class="method-denied">Your Google account${userEmail ? ` (${escapeHtml(userEmail)})` : ""} does not have access to this section. Ask the dashboard owner to share <b>astro-how-the-numbers-are-made.md</b> with you in Google Drive.</p>`;
