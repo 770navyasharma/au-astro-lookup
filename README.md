@@ -1,9 +1,24 @@
 # AI Astro Lookup Dashboard — v2
 
 Daily snapshot dashboard for the AI Astro Talk product at Amar Ujala.
-Pulls funnel metrics from Pinot and conversation data from Yukti, writes a JSON
-snapshot per day, and serves the static dashboard from GitHub Pages.
-No data and no passwords are stored in this repo: both live in Google Drive.
+Pulls funnel metrics from Pinot and conversation data from Yukti into Google Drive, and
+serves the static dashboard page from GitHub Pages.
+
+**No data ever passes through GitHub.** GitHub holds only code: the page design (`docs/`) and
+a copy of the Google Apps Script code (`google-apps-script/`). All jobs, keys and data live in
+Navya's Google account:
+
+- `google-apps-script/jobs`: private Apps Script project "AI Astro jobs". Google timers run it
+  (hourly: new days from Pinot + Yukti; every 2 hours: Conversation Analyser on the free Gemini
+  API). Keys are in its Script properties. It reads and writes `astro-data.json` in Drive.
+- `google-apps-script/data-service`: private Apps Script web app "AI Astro dashboard", run as
+  Navya. The page sends the viewer's Google sign-in token; the script confirms it with Google,
+  checks the email is the owner/editor/viewer of `astro-data.json`, and only then returns the data.
+- `docs/`: the page. Plain "Sign in with Google" (name + email only), then loads data from the
+  data service (`DATA_API_URL` in `docs/config.js`).
+
+The Python scripts in `scripts/` are the earlier GitHub Actions version, kept for reference only;
+the GitHub data workflows are removed.
 
 ## What's new in v2
 
@@ -34,7 +49,7 @@ Entry → Listing view → Call click / Chat click → (Login screen → Login s
 
 Completion counts both `_END_USER` and `_END_TIMEUP` events.
 
-## Run
+## Run (old Python version, reference only)
 
 ```bash
 pip install -r requirements.txt
