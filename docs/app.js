@@ -909,7 +909,7 @@ async function renderReadout(d, meta, dayList, run) {
   const src = document.getElementById("an-readout-src");
   if (src) src.innerHTML = meta.numbers
     ? `<span><b>Written by</b>the dashboard itself, from the counts below (no AI)</span><span><b>Why</b>an AI-written read-out exists only for a single analysed day or the latest 7 or 30 analysed days</span>`
-    : `<span><b>Written by</b>AI (${escapeHtml(d.model || state.anModel || "Groq")})</span><span><b>From</b>the counts below + up to 25 random, anonymised Yukti summaries</span><span><b>Check</b>it can word things loosely: the charts below are the exact numbers</span>`;
+    : `<span><b>Written by</b>AI (${escapeHtml(d.model || state.anModel || "Gemini")})</span><span><b>From</b>the counts below + up to 25 random, anonymised Yukti summaries</span><span><b>Check</b>it can word things loosely: the charts below are the exact numbers</span>`;
   body.innerHTML = "";
   const hero = document.createElement("div"); hero.className = "an-hero";
   hero.innerHTML = `${anIc("spark")}<div><span class="an-hero-k">The one thing to know</span><p class="an-headline"></p></div>`;
@@ -968,7 +968,7 @@ function anCoverage(A, blocks) {
     { k: "No real question", v: fmt(A.noContent), s: "user said nothing, only greeted or was testing" },
     { k: "Could not be read", v: fmt(A.untagged), s: A.untagged ? "the AI failed 3 times; left out, never guessed (app + web)" : "every conversation got labels" },
     { k: A.models && A.models.size > 1 ? "Read by (AI models)" : "Read by (AI model)", v: `<span class="an-model">${escapeHtml(A.models && A.models.size ? [...A.models].map(x => x.split("/").pop()).join("\n") : "—")}</span>`,
-      s: "Groq free tier · when one model's free daily limit runs out the next takes over · only counts are saved" },
+      s: "Free Gemini API · when Flash-Lite's free daily limit runs out Gemma takes over · days read before the move to Google show Groq's models · only counts are saved" },
   ];
   grid.innerHTML = cards.map((c, i) => `<div class="an-cov-card" style="--i:${i}"><span class="k">${c.k}</span><span class="v">${c.v}</span><span class="s">${c.s}</span></div>`).join("");
   const sd = d => { const x = parseYMD(d); return `${x.getDate()} ${MONTH[x.getMonth()].slice(0, 3)}`; };
@@ -1122,7 +1122,7 @@ async function runAnalyser(animate) {
     }
     if (!A.total) {
       reveal.forEach(el => el.classList.remove("pending"));
-      setStatus("stale", "No analysed conversations for this range yet", "Runs every 2 hours once LLM_API_KEY (free Groq key) is in astro-config.json");
+      setStatus("stale", "No analysed conversations for this range yet", "Runs every 2 hours once the Gemini key (LLM_API_KEY) is in the jobs' Script properties");
       document.getElementById("an-readout-body").innerHTML = `<div class="an-empty">Nothing to read out yet.</div>`;
       document.getElementById("an-readout-badge").textContent = "";
       document.getElementById("an-readout-sub").textContent = "";
