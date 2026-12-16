@@ -9,5 +9,5 @@ window.ASTRO_CONFIG = {
   // Web app URL of the private "AI Astro dashboard" Google Apps Script (data service). When set,
   // sign-in asks only for name + email, and the script checks Drive sharing before sending data.
   // Empty = the older direct-Drive sign-in.
-  DATA_API_URL: "",   // paused: data service returned a server error on 16 Dec; old sign-in until fixed
+  DATA_API_URL: "https://script.google.com/macros/s/AKfycbx__X2IHK1m-F0eRjY6cySVfww-csgltwj0S6EZAAfAw3KQXMD6cpZ7fdKCGLC9gn0TMQ/exec",   // data service inside the "AI Astro jobs" script
 };
