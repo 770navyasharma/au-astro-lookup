@@ -7,10 +7,10 @@
 const ENTRY_POINTS = {
   M:   { title: "Menu Bar",             channel: "app", note: "utm_medium=menu_screen_item" },
   B:   { title: "Bottom Nav",           channel: "app", note: "utm_medium=bottom_bar" },
-  N:   { title: "Notification (Push)",  channel: "app", note: "utm_medium=au_app + utm_source like %notification%" },
+  N:   { title: "Notification (Push)",  channel: "app", note: "utm_source like %notification% + campaign ai-astro-talk (before 18 Dec 2026 also utm_medium=au_app)" },
   Bn:  { title: "Banner (Story+Listing)", channel: "app", note: "flag_key LIKE top_banner_listing V1_7 — ⚠️ over-counts", warn: true },
   WBn: { title: "Banner (Web)",         channel: "web", note: "utmCampaign=au_ai_astro_talk · utmMedium=ai_astro_top_banner · utmSource=au_mweb" },
-  WN:  { title: "Notification (Web)",   channel: "web", note: "utm_source=push_notification · utm_medium=au_web · utm_campaign=au-ai-astro-talk" },
+  WN:  { title: "Notification (Web)",   channel: "web", note: "utm_source like %notification% · utm_campaign=au-ai-astro-talk (before 18 Dec 2026: push_notification + utm_medium=au_web)" },
 };
 const ENTRY_KEYS = {
   M: "menu_click", B: "bottom_nav_click", N: "notif_open", Bn: "banner_click",

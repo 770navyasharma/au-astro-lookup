@@ -38,7 +38,7 @@ the GitHub data workflows are removed.
 |-----|---------|-------|------------|
 | M   | app     | Menu Bar              | `utm_medium=menu_screen_item` |
 | B   | app     | Bottom Navigation     | `utm_medium=bottom_bar` |
-| N   | app     | Notification (Push)   | `utm_medium=au_app` + `utm_source LIKE %notification%` |
+| N   | app     | Notification (Push)   | `utm_source LIKE %notification%` + campaign `ai-astro-talk` / `au-ai-astro-talk` (before 2026-12-18 also `utm_medium=au_app`) |
 | Bn  | app     | Banner (Story+Listing)| `flag_key=top_banner_listing`, `V1_7` |
 | WBn | web     | Banner (Web)          | `utmCampaign=au_ai_astro_talk` · `utmMedium=ai_astro_top_banner` · `utmSource=au_mweb` |
 | WN  | web     | Notification (Web)    | `utm_source LIKE %notification%` + `utm_campaign IN (au_ai_astro_talk, au-ai-astro-talk)` |

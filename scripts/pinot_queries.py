@@ -7,6 +7,8 @@ Key corrections in this revision:
   - Completion = _END_TIMEUP only. _END_USER (user hung up early) is dropped.
   - App Banner EP (Bn): flag_key now uses LIKE for variant flexibility.
   - Web Notification EP (WN): corrected UTMs — push_notification / au_web / au-ai-astro-talk.
+  - From 2026-12-18 notification links (app + web) have no utm_medium: utm_source %notification%
+    + campaign ai-astro-talk / au-ai-astro-talk. The date check keeps older days on the old rule.
   - conv_totals dropped (redundant with EP funnels).
 """
 
@@ -50,8 +52,8 @@ ENTRY_POINTS = {
         "title": "Notification Push (App)",
         "entry_event": "AI_ASTRO_DEEPLINK_OPEN",
         "step_label": "notif_open",
-        "downstream": f"AND utm_medium LIKE '%au_app%' AND {CAMPAIGN_FILTER} AND LOWER(utm_source) LIKE '%notification%'",
-        "sub_where": f"AND event_type='AI_ASTRO_DEEPLINK_OPEN' AND utm_medium LIKE '%au_app%' AND {CAMPAIGN_FILTER} AND LOWER(utm_source) LIKE '%notification%'",
+        "downstream": f"AND (utm_medium LIKE '%au_app%' OR event_date_ist >= '2026-12-18') AND {CAMPAIGN_FILTER} AND LOWER(utm_source) LIKE '%notification%'",
+        "sub_where": f"AND event_type='AI_ASTRO_DEEPLINK_OPEN' AND (utm_medium LIKE '%au_app%' OR event_date_ist >= '2026-12-18') AND {CAMPAIGN_FILTER} AND LOWER(utm_source) LIKE '%notification%'",
         "entry_case": "event_type='AI_ASTRO_DEEPLINK_OPEN'",
         "entry_events": "'AI_ASTRO_DEEPLINK_OPEN',",
     },
@@ -81,9 +83,9 @@ ENTRY_POINTS = {
         "title": "Notification (Web)",
         "entry_event": "PAGE_VIEW",
         "step_label": "notif_land_web",
-        "downstream": f"AND utm_source LIKE '%push_notification%' AND utm_medium LIKE '%au_web%' AND {CAMPAIGN_FILTER}",
-        "sub_where": f"AND event_type='PAGE_VIEW' AND utm_source LIKE '%push_notification%' AND utm_medium LIKE '%au_web%' AND {CAMPAIGN_FILTER}",
-        "entry_case": "event_type='PAGE_VIEW' AND utm_source LIKE '%push_notification%' AND utm_medium LIKE '%au_web%'",
+        "downstream": f"AND ((utm_source LIKE '%push_notification%' AND utm_medium LIKE '%au_web%') OR (event_date_ist >= '2026-12-18' AND LOWER(utm_source) LIKE '%notification%')) AND {CAMPAIGN_FILTER}",
+        "sub_where": f"AND event_type='PAGE_VIEW' AND ((utm_source LIKE '%push_notification%' AND utm_medium LIKE '%au_web%') OR (event_date_ist >= '2026-12-18' AND LOWER(utm_source) LIKE '%notification%')) AND {CAMPAIGN_FILTER}",
+        "entry_case": "event_type='PAGE_VIEW' AND ((utm_source LIKE '%push_notification%' AND utm_medium LIKE '%au_web%') OR (event_date_ist >= '2026-12-18' AND LOWER(utm_source) LIKE '%notification%'))",
         "entry_events": "'PAGE_VIEW',",
     },
 }
